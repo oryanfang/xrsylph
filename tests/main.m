@@ -106,10 +106,23 @@ int main(void) {
     [kp setValuesForTesting:@{kXRSKeyboardScale: @"a"}];
     CHECK(kp.keyboardScale == kXRSKeyboardScaleDefault);
 
+    // 放下区域：横幅那一带不算，中间不算
+    CHECK(XRSDropSideForPoint(CGPointMake(30, 120), b) == XRSDropNone);
+    CHECK(XRSDropSideForPoint(CGPointMake(30, 400), b) == XRSDropLeft);
+    CHECK(XRSDropSideForPoint(CGPointMake(400, 400), b) == XRSDropRight);
+    CHECK(XRSDropSideForPoint(CGPointMake(215, 400), b) == XRSDropNone);
+    CHECK(CGRectContainsPoint(XRSDropZoneFrame(XRSDropLeft, b), CGPointMake(30, 400)));
+    CHECK(CGRectGetMaxX(XRSDropZoneFrame(XRSDropRight, b)) == 422);
+    CHECK(CGRectIsNull(XRSDropZoneFrame(XRSDropNone, b)));
+
     // 偏好：空、越界、类型不对时都有可用的值
     XRSPrefs *p = [XRSPrefs new];
     [p setValuesForTesting:@{}];
     CHECK(p.enabled && !p.dragResize);
+    CHECK(!p.bannerBall && !p.prelaunch && p.apps.count == 0);
+    [p setValuesForTesting:@{kXRSEnabled: @NO, kXRSBannerBall: @YES, kXRSApps: @"x"}];
+    CHECK(!p.bannerBall && p.apps.count == 0);      // 总开关关掉时，横幅功能也关
+    [p setValuesForTesting:@{}];
     CHECK(p.defaultScale == kXRSScaleDefault && p.heightRatio == kXRSHeightDefault);
     CHECK([p scaleForBundleID:@"a"] == kXRSScaleDefault);
     [p setValuesForTesting:@{kXRSEnabled: @NO, kXRSDefaultScale: @9, kXRSHeightRatio: @"x", kXRSCustomSize: @YES, kXRSDragResize: @YES, kXRSScales: @{@"a": @0.5, @"b": @0.01, @"c": @"x"}}];

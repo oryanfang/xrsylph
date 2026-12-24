@@ -1,3 +1,9 @@
+"通知 · 测试版" = "Notifications · Beta";
+"长按所选应用的通知横幅，横幅会缩成小球；拖到屏幕左侧或右侧松手，在小窗中打开这条消息。下拉展开通知不受影响。" = "Touch and hold a notification banner from an allowed app to shrink it into a ball. Drop it on the left or right side of the screen to open the message in a floating window. Pulling down to expand a notification still works as usual.";
+"长按通知打开小窗" = "Hold Notification to Open Window";
+"允许的应用" = "Allowed Apps";
+"收到通知时先在后台启动应用，小窗打开更快。通知横幅消失后仍未打开小窗时，结束由此启动的应用。耗电量会增加。" = "Launches the app in the background when a notification arrives so the window opens faster. If no window is opened before the banner disappears, the app launched this way is closed. Uses more battery.";
+"提前启动应用" = "Launch Apps Early";
 "启用悬浮窗" = "Enable Floating Window";
 "小窗大小" = "Window Size";
 "自定义大小" = "Custom Size";

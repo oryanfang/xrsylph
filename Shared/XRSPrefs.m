@@ -33,6 +33,12 @@ static CFStringRef const kDomain = (__bridge CFStringRef)XRS_DOMAIN;
 - (BOOL)enabled { return [self numberForKey:kXRSEnabled fallback:@YES].boolValue; }
 - (BOOL)customSize { return [self numberForKey:kXRSCustomSize fallback:@NO].boolValue; }
 - (BOOL)dragResize { return self.customSize && [self numberForKey:kXRSDragResize fallback:@NO].boolValue; }
+- (BOOL)bannerBall { return self.enabled && [self numberForKey:kXRSBannerBall fallback:@NO].boolValue; }
+- (BOOL)prelaunch { return [self numberForKey:kXRSPrelaunch fallback:@NO].boolValue; }
+- (NSArray *)apps {
+    id v = self.values[kXRSApps];
+    return [v isKindOfClass:NSArray.class] ? v : @[];
+}
 - (NSInteger)language { return [self numberForKey:kXRSLanguage fallback:@0].integerValue; }
 // 固定档位，和 Prefs/make_plists.py 保持一致
 static const CGFloat kXRSPresets[] = {0.30, 0.36, 0.46, 0.56};

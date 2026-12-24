@@ -19,6 +19,9 @@
 #define kXRSKeyboardX @"keyboardX"          // 悬浮键盘的位置，见 XRSPanelFrame
 #define kXRSKeyboardY @"keyboardY"
 #define kXRSBoot @"boot"                    // 连续崩溃保护的状态，见 XRSBootGuard
+#define kXRSBannerBall @"bannerBall"        // 测试版：长按横幅变小球，默认关
+#define kXRSPrelaunch @"prelaunch"          // 来消息时提前在后台启动，更耗电，默认关
+#define kXRSApps @"apps"                    // 白名单，包名数组
 #define kXRSLanguage @"prefsLanguage"       // 0 跟随系统，1 中文，2 英文
 
 static const CGFloat kXRSScaleMin = 0.30, kXRSScaleMax = 0.62, kXRSScaleDefault = 0.36;
@@ -43,6 +46,9 @@ typedef NS_ENUM(NSInteger, XRSKeyboardStyle) {
 @property (nonatomic, readonly) XRSKeyboardStyle keyboardStyle;
 @property (nonatomic, readonly) CGFloat keyboardScale;
 @property (nonatomic, readonly) CGPoint keyboardPlace;
+@property (nonatomic, readonly) BOOL bannerBall;
+@property (nonatomic, readonly) BOOL prelaunch;
+@property (nonatomic, readonly) NSArray<NSString *> *apps;
 - (void)reload;
 // 打开拖角缩放时，记住过的大小优先；否则都用设置里的大小
 - (CGFloat)scaleForBundleID:(NSString *)bundleID;

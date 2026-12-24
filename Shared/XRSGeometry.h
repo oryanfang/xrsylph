@@ -28,3 +28,7 @@ CGPoint XRSPanelPlace(CGRect f, XRSBounds b);
 CGRect XRSFrameAvoidingPanel(CGRect f, XRSBounds b, CGRect panel);
 // 键盘在时 App 画面可见部分的高度：整个画面（含顶部 topInset）不低于键盘上沿，且不小于 min
 CGFloat XRSContentHeightAboveKeyboard(CGFloat height, CGFloat topInset, CGFloat keyboardTop, CGFloat min);
+// 从横幅拖出来的小球在哪个放下区域里。横幅横跨整个屏幕宽度，太靠上时一律不算，避免刚按下就触发
+typedef NS_ENUM(NSInteger, XRSDropSide) { XRSDropNone, XRSDropLeft, XRSDropRight };
+XRSDropSide XRSDropSideForPoint(CGPoint p, XRSBounds b);
+CGRect XRSDropZoneFrame(XRSDropSide side, XRSBounds b);

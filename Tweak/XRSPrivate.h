@@ -44,6 +44,7 @@
 @property (nonatomic, readonly) NSString *identifier;
 - (UIMutableApplicationSceneSettings *)settings;     // 实际是不可变版本，只读
 - (UIScenePresentationManager *)uiPresentationManager;
+- (void)sendActions:(NSSet *)actions;
 - (FBSceneLayerManager *)layerManager;
 - (void)updateSettingsWithBlock:(void (^)(UIMutableApplicationSceneSettings *settings))block;
 @end
@@ -57,7 +58,13 @@
 - (BOOL)keyboardVisible;                    // 返回的对象有两种类，都有这个方法
 @end
 
+@interface SBApplicationProcessState : NSObject
+@property (nonatomic, readonly) int pid;
+@property (nonatomic, readonly, getter=isForeground) BOOL foreground;
+@end
+
 @interface SBApplication : NSObject
+- (SBApplicationProcessState *)processState;
 @property (nonatomic, readonly) NSString *bundleIdentifier;
 @end
 

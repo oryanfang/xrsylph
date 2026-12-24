@@ -55,6 +55,11 @@ PAGES = {
         presets("defaultScale", [0.30, 0.36, 0.46, 0.56], ["迷你", "小", "中", "大"], 0.36),
         group("键盘", "悬浮：键盘缩小，可以拖动和缩放。拼接：键盘缩小，接在小窗下方，跟着小窗移动。原生：系统大小，固定在屏幕底部。下次弹出键盘时生效。"),
         choice("键盘样式", "keyboardStyle", [0, 1, 2], ["悬浮", "拼接", "原生"], 0),
+        group("通知 · 测试版", "长按所选应用的通知横幅，横幅会缩成小球；拖到屏幕左侧或右侧松手，在小窗中打开这条消息。下拉展开通知不受影响。"),
+        switch("长按通知打开小窗", "bannerBall", False),
+        {"cell": "PSLinkCell", "label": "允许的应用", "detail": "XRSAppListController"},
+        group(None, "收到通知时先在后台启动应用，小窗打开更快。通知横幅消失后仍未打开小窗时，结束由此启动的应用。耗电量会增加。"),
+        switch("提前启动应用", "prelaunch", False),
         group(),
         {"cell": "PSLinkCell", "label": "高级", "detail": "XRSSubListController", "plistName": "Advanced"},
         {"cell": "PSLinkCell", "label": "关于", "detail": "XRSSubListController", "plistName": "About"},
@@ -91,6 +96,14 @@ CODE_STRINGS = ["重新启用", "SpringBoard 连续三次启动后很快退出�
                 "推荐", "已复制", "好", "取消", "重置", "所有设置将恢复为默认值。"]
 
 EN = {
+    "通知 · 测试版": "Notifications · Beta",
+    "长按所选应用的通知横幅，横幅会缩成小球；拖到屏幕左侧或右侧松手，在小窗中打开这条消息。下拉展开通知不受影响。":
+        "Touch and hold a notification banner from an allowed app to shrink it into a ball. Drop it on the left or right side of the screen to open the message in a floating window. Pulling down to expand a notification still works as usual.",
+    "长按通知打开小窗": "Hold Notification to Open Window",
+    "允许的应用": "Allowed Apps",
+    "收到通知时先在后台启动应用，小窗打开更快。通知横幅消失后仍未打开小窗时，结束由此启动的应用。耗电量会增加。":
+        "Launches the app in the background when a notification arrives so the window opens faster. If no window is opened before the banner disappears, the app launched this way is closed. Uses more battery.",
+    "提前启动应用": "Launch Apps Early",
     "启用悬浮窗": "Enable Floating Window",
     "小窗大小": "Window Size", "自定义大小": "Custom Size",
     "迷你": "Mini", "小": "Small", "中": "Medium", "大": "Large",
