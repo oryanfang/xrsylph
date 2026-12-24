@@ -1,5 +1,6 @@
 #import <objc/runtime.h>
 #import <notify.h>
+#import "XRSBanner.h"
 #import "XRSDebug.h"
 #import "XRSPrefs.h"
 #import "XRSPrivate.h"
@@ -87,6 +88,7 @@ static void XRSStartCommandWatcher(void) {
         return;
     }
     %init(HandOff);
+    XRSBannerInit();
     // 锁屏时关掉小窗，不在锁屏上露出聊天内容
     static int token;
     notify_register_dispatch("com.apple.springboard.lockcomplete", &token, dispatch_get_main_queue(), ^(int t) { [XRSWindowController.shared close]; });

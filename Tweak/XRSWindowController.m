@@ -45,6 +45,9 @@ static const int kXRSSceneTries = 30;           // 每次 0.1 秒，等 App 后�
     FBScene *_scene;
     _UIScenePresenter *_presenter;
     BOOL _launching;            // 自己发起的后台启动也走系统的打开流程，期间不能当成「主屏幕要打开它」
+    BOOL _openOnLeft;
+    CGFloat _openCenterY;       // 0 表示放在最上面
+    NSSet *_pendingActions;
     int _reapplyCount;          // 连续被系统改回后台的次数
     NSUInteger _generation;     // 每次打开、关闭都加一，让还没跑完的等待失效
 }
@@ -65,6 +68,10 @@ static const int kXRSSceneTries = 30;           // 每次 0.1 秒，等 App 后�
 #pragma mark - 打开
 
 - (void)openBundleID:(NSString *)bundleID {
+    [self openBundleID:bundleID onLeft:NO centerY:0 actions:nil];
+}
+
+- (void)openBundleID:(NSString *)bundleID onLeft:(BOOL)left centerY:(CGFloat)centerY actions:(NSSet *)actions {
     if (_bundleID) [self close];
     NSString *reason = [self blockReasonFor:bundleID];
     if (reason) {
@@ -72,6 +79,9 @@ static const int kXRSSceneTries = 30;           // 每次 0.1 秒，等 App 后�
         return;
     }
     _bundleID = [bundleID copy];
+    _openOnLeft = left;
+    _openCenterY = centerY;
+    _pendingActions = [actions copy];
     NSUInteger generation = ++_generation;
     _launching = YES;
     BOOL launched = [(SpringBoard *)UIApplication.sharedApplication launchApplicationWithIdentifier:bundleID suspended:YES];
@@ -152,6 +162,8 @@ static const int kXRSSceneTries = 30;           // 每次 0.1 秒，等 App 后�
     [_presenter activate];
     [self buildWindowIn:ws];
     XRSDebugLog(@"[window] presented %@ view=%@", scene.identifier, NSStringFromClass(_presenter.presentationView.class));
+    if (_pendingActions.count) [scene sendActions:_pendingActions];
+    _pendingActions = nil;
     [self takeKeyboardFocus];
     [self watchSceneWithGeneration:_generation];
 }
@@ -252,7 +264,8 @@ static const int kXRSSceneTries = 30;           // 每次 0.1 秒，等 App 后�
     _rightHandle = [self addHandle];
 
     CGSize size = [self cardSize];
-    _card.frame = CGRectMake(_fullSize.width - size.width - kXRSEdge, kXRSTop, size.width, size.height);
+    CGRect f = CGRectMake(_openOnLeft ? 0 : _fullSize.width - size.width, _openCenterY > 0 ? _openCenterY - size.height / 2 : 0, size.width, size.height);
+    _card.frame = XRSSettledFrame(f, [self bounds]);
     [self layoutCard];
     [_window.rootViewController.view addSubview:_card];
     _window.hidden = NO;        // 不调 makeKeyWindow：主 App 应当保持活跃
@@ -432,6 +445,7 @@ static BOOL XRSPanEnded(UIPanGestureRecognizer *pan) {
     if (_scene.isValid) [[self focusController] removeKeyboardFocusFromScene:_scene];
     _movedForKeyboard = NO;
     _reapplyCount = 0;
+    _pendingActions = nil;
     [_presenter deactivate];
     [_presenter.presentationView removeFromSuperview];
     [_presenter invalidate];

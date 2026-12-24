@@ -13,6 +13,9 @@
 #define kXRSHeightRatio @"heightRatio"
 #define kXRSRememberScale @"rememberScale"
 #define kXRSScales @"scales"                // { 包名: 大小 }，拖角缩放后记下的
+#define kXRSBannerBall @"bannerBall"        // 测试版：长按横幅变小球，默认关
+#define kXRSPrelaunch @"prelaunch"          // 来消息时提前在后台启动
+#define kXRSApps @"apps"                    // 白名单，包名数组
 #define kXRSLanguage @"prefsLanguage"       // 0 跟随系统，1 中文，2 英文
 
 static const CGFloat kXRSScaleMin = 0.36, kXRSScaleMax = 0.62, kXRSScaleDefault = 0.46;
@@ -25,6 +28,9 @@ static const CGFloat kXRSHeightMin = 0.5, kXRSHeightMax = 0.9, kXRSHeightDefault
 @property (nonatomic, readonly) CGFloat defaultScale;
 @property (nonatomic, readonly) CGFloat heightRatio;
 @property (nonatomic, readonly) NSInteger language;
+@property (nonatomic, readonly) BOOL bannerBall;
+@property (nonatomic, readonly) BOOL prelaunch;
+@property (nonatomic, readonly) NSArray<NSString *> *apps;
 - (void)reload;
 // 记住过的大小优先，没有就用默认大小
 - (CGFloat)scaleForBundleID:(NSString *)bundleID;

@@ -7,6 +7,11 @@
 @property (nonatomic, readonly) NSString *bundleID;     // 没有打开时为 nil
 
 - (void)openBundleID:(NSString *)bundleID;
+// 从横幅拖出来：开在指定的一边，竖直方向对准松手的位置。actions 在画面准备好后交给 App，用来直接进入那条消息
+- (void)openBundleID:(NSString *)bundleID onLeft:(BOOL)left centerY:(CGFloat)centerY actions:(NSSet *)actions;
+// 现在不能打开的原因，nil 表示可以
+- (NSString *)blockReasonFor:(NSString *)bundleID;
+- (UIWindowScene *)windowScene;
 // 关闭小窗，App 回到后台
 - (void)close;
 // 系统要全屏打开小窗里的 App：只交还画面，前后台状态留给系统改，避免两边同时改

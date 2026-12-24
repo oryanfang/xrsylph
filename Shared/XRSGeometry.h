@@ -17,5 +17,9 @@ CGRect XRSResizedFrame(CGRect old, CGSize size, BOOL leftHandle);
 CGRect XRSDraggedFrame(CGRect f, XRSBounds b);
 // 松手后靠到较近的一边
 CGRect XRSSettledFrame(CGRect f, XRSBounds b);
+// 从横幅拖出来的小球在哪个放下区域里。横幅横跨整个屏幕宽度，太靠上时一律不算，避免刚按下就触发
+typedef NS_ENUM(NSInteger, XRSDropSide) { XRSDropNone, XRSDropLeft, XRSDropRight };
+XRSDropSide XRSDropSideForPoint(CGPoint p, XRSBounds b);
+CGRect XRSDropZoneFrame(XRSDropSide side, XRSBounds b);
 // 键盘弹出时上移到刚好不被挡住。最多移到 top，放不下时底部仍会被挡一部分
 CGRect XRSFrameAvoidingKeyboard(CGRect f, XRSBounds b, CGFloat keyboardTop);

@@ -47,6 +47,11 @@ PAGES = {
         slider("高度", "heightRatio", 0.68, 0.5, 0.9),
         group(None, "拖动小窗底部的角可以缩放。打开后，每个应用分别保留上次的大小，不使用默认大小。"),
         switch("记住每个应用的大小", "rememberScale", True),
+        group("通知 · 测试版", "长按所选应用的通知横幅，横幅会缩成小球；拖到屏幕左侧或右侧松手，在小窗中打开这条消息。下拉展开通知不受影响。"),
+        switch("长按通知打开小窗", "bannerBall", False),
+        {"cell": "PSLinkCell", "label": "允许的应用", "detail": "XRSAppListController"},
+        group(None, "收到通知时先在后台启动应用，小窗打开更快。通知横幅消失后仍未打开小窗时，结束由此启动的应用。耗电量会增加。"),
+        switch("提前启动应用", "prelaunch", True),
         group(),
         {"cell": "PSLinkCell", "label": "关于", "detail": "XRSSubListController", "plistName": "About"},
     ]),
@@ -69,6 +74,14 @@ PAGES = {
 CODE_STRINGS = ["推荐", "已复制", "好", "取消", "重置", "所有设置将恢复为默认值。"]
 
 EN = {
+    "通知 · 测试版": "Notifications · Beta",
+    "长按所选应用的通知横幅，横幅会缩成小球；拖到屏幕左侧或右侧松手，在小窗中打开这条消息。下拉展开通知不受影响。":
+        "Touch and hold a notification banner from an allowed app to shrink it into a ball. Drop it on the left or right side of the screen to open the message in a floating window. Pulling down to expand a notification still works as usual.",
+    "长按通知打开小窗": "Hold Notification to Open Window",
+    "允许的应用": "Allowed Apps",
+    "收到通知时先在后台启动应用，小窗打开更快。通知横幅消失后仍未打开小窗时，结束由此启动的应用。耗电量会增加。":
+        "Launches the app in the background when a notification arrives so the window opens faster. If no window is opened before the banner disappears, the app launched this way is closed. Uses more battery.",
+    "提前启动应用": "Launch Apps Early",
     "启用悬浮窗": "Enable Floating Window",
     "小窗": "Window",
     "下次打开小窗时生效。调整默认大小后，各应用单独记住的大小会清除。":

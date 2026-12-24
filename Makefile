@@ -13,7 +13,7 @@ include $(THEOS)/makefiles/common.mk
 TWEAK_NAME = xrsylph
 xrsylph_FILES = $(filter-out Tweak/XRSProbe%.m,$(wildcard Tweak/*.x Tweak/*.m)) $(wildcard Shared/*.m)
 xrsylph_CFLAGS = -fobjc-arc -IShared -ITweak
-xrsylph_FRAMEWORKS = UIKit QuartzCore
+xrsylph_FRAMEWORKS = UIKit QuartzCore UserNotifications
 ifneq ($(FINALPACKAGE),1)
 xrsylph_CFLAGS += -DXRS_DEBUG=1
 endif

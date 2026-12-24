@@ -32,6 +32,12 @@ static CFStringRef const kDomain = (__bridge CFStringRef)XRS_DOMAIN;
 
 - (BOOL)enabled { return [self numberForKey:kXRSEnabled fallback:@YES].boolValue; }
 - (BOOL)rememberScale { return [self numberForKey:kXRSRememberScale fallback:@YES].boolValue; }
+- (BOOL)bannerBall { return self.enabled && [self numberForKey:kXRSBannerBall fallback:@NO].boolValue; }
+- (BOOL)prelaunch { return [self numberForKey:kXRSPrelaunch fallback:@YES].boolValue; }
+- (NSArray *)apps {
+    id v = self.values[kXRSApps];
+    return [v isKindOfClass:NSArray.class] ? v : @[];
+}
 - (NSInteger)language { return [self numberForKey:kXRSLanguage fallback:@0].integerValue; }
 - (CGFloat)defaultScale { return XRSClampScale([self numberForKey:kXRSDefaultScale fallback:@(kXRSScaleDefault)].doubleValue, kXRSScaleMin, kXRSScaleMax); }
 - (CGFloat)heightRatio { return XRSClampScale([self numberForKey:kXRSHeightRatio fallback:@(kXRSHeightDefault)].doubleValue, kXRSHeightMin, kXRSHeightMax); }

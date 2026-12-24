@@ -33,10 +33,17 @@
 @property (nonatomic, readonly) NSString *identifier;
 - (UIMutableApplicationSceneSettings *)settings;     // 实际是不可变版本，只读
 - (UIScenePresentationManager *)uiPresentationManager;
+- (void)sendActions:(NSSet *)actions;
 - (void)updateSettingsWithBlock:(void (^)(UIMutableApplicationSceneSettings *settings))block;
 @end
 
+@interface SBApplicationProcessState : NSObject
+@property (nonatomic, readonly) int pid;
+@property (nonatomic, readonly, getter=isForeground) BOOL foreground;
+@end
+
 @interface SBApplication : NSObject
+- (SBApplicationProcessState *)processState;
 @property (nonatomic, readonly) NSString *bundleIdentifier;
 @end
 
