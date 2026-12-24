@@ -9,8 +9,8 @@
 - (void)openBundleID:(NSString *)bundleID;
 // 设置里的大小变了，正开着的小窗跟着变
 - (void)reloadScale;
-// 从横幅拖出来：开在指定的一边，竖直方向对准松手的位置。actions 在画面准备好后交给 App，用来直接进入那条消息
-- (void)openBundleID:(NSString *)bundleID onLeft:(BOOL)left centerY:(CGFloat)centerY actions:(NSSet *)actions;
+// 从横幅拖出来：开在指定的一边，竖直方向对准松手的位置。response 是「点了这条通知」，随画面一起交给 App，由它自己进入那条消息
+- (void)openBundleID:(NSString *)bundleID onLeft:(BOOL)left centerY:(CGFloat)centerY response:(id)response;
 // 现在不能打开的原因，nil 表示可以
 - (NSString *)blockReasonFor:(NSString *)bundleID;
 - (UIWindowScene *)windowScene;
@@ -23,6 +23,8 @@
 - (id)settingsForScene:(id)scene replacing:(id)settings;
 #if XRS_DEBUG
 - (void)logKeyboardState;
+- (void)debugSawSettings:(id)settings context:(id)context scene:(id)scene;
+- (void)debugReplay:(NSString *)kind bundleID:(NSString *)bundleID reasons:(NSUInteger)reasons;
 - (void)goFullScreen;
 - (void)debugCheck:(NSString *)bundleID;      // 记录这个 App 是不是正常的全屏状态
 - (void)debugWindowLevel:(CGFloat)level;

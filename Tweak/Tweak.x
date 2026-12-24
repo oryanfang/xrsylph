@@ -37,9 +37,21 @@
 %group KeepForeground
 %hook FBScene
 - (void)updateSettings:(id)settings withTransitionContext:(id)context completion:(id)completion {
+#if XRS_DEBUG
+    if (context) [XRSWindowController.shared debugSawSettings:settings context:context scene:self];
+#endif
     %orig([XRSWindowController.shared settingsForScene:self replacing:settings], context, completion);
 }
 - (void)performUpdate:(void (^)(id settings, id context))update withCompletion:(id)completion {
+#if XRS_DEBUG
+    if (update && ![XRSWindowController.shared hostsScene:self]) {
+        %orig(^(id settings, id context) {
+            update(settings, context);
+            if (context) [XRSWindowController.shared debugSawSettings:settings context:context scene:self];
+        }, completion);
+        return;
+    }
+#endif
     if (!update || ![XRSWindowController.shared hostsScene:self]) {
         %orig;
         return;
@@ -120,6 +132,7 @@ static void XRSRunCommands(NSArray<NSString *> *commands) {
     else if ([name isEqualToString:@"launch"] && arg) [(SpringBoard *)UIApplication.sharedApplication launchApplicationWithIdentifier:arg suspended:NO];
     else if ([name isEqualToString:@"check"] && arg) [c debugCheck:arg];
     else if ([name isEqualToString:@"state"]) [c logKeyboardState];
+    else if ([name isEqualToString:@"replay"] && parts.count > 2) [c debugReplay:arg bundleID:parts[2] reasons:parts.count > 3 ? parts[3].integerValue : 0];
     else if ([name isEqualToString:@"focus"] && arg) [c debugFocusMainApp:[arg isEqualToString:@"main"]];
     else if ([name isEqualToString:@"kb"] && arg) [c debugKeyboardStyle:arg];
     else if ([name isEqualToString:@"fit"] && arg) [c debugKeepHeight:[arg isEqualToString:@"off"]];

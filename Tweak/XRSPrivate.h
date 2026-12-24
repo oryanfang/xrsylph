@@ -39,13 +39,23 @@
 - (void)removeObserver:(id)observer;
 @end
 
+@interface UISNotificationResponseAction : NSObject
+// handler 在 App 处理完、或没处理就丢掉时回调
+- (instancetype)initWithResponse:(id)response withHandler:(void (^)(id result))handler;
+@end
+
+// 随画面设置一起交给 App 的附加内容
+@interface UIApplicationSceneTransitionContext : NSObject
+- (void)setActions:(NSSet *)actions;
+@end
+
 @interface FBScene : NSObject
 @property (nonatomic, readonly) BOOL isValid;
 @property (nonatomic, readonly) NSString *identifier;
 - (UIMutableApplicationSceneSettings *)settings;     // 实际是不可变版本，只读
 - (UIScenePresentationManager *)uiPresentationManager;
-- (void)sendActions:(NSSet *)actions;
 - (FBSceneLayerManager *)layerManager;
+- (void)updateSettings:(id)settings withTransitionContext:(id)context completion:(id)completion;
 - (void)updateSettingsWithBlock:(void (^)(UIMutableApplicationSceneSettings *settings))block;
 @end
 

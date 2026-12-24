@@ -1,4 +1,6 @@
 #import "XRSWindowController.h"
+#import <UserNotifications/UserNotifications.h>
+#import <objc/message.h>
 #import "XRSPrivate.h"
 #import "XRSBootGuard.h"
 #import "XRSDebug.h"
@@ -120,7 +122,11 @@ static const int kXRSSceneTries = 30;           // 每次 0.1 秒，等 App 后�
     BOOL _launching;            // 自己发起的后台启动也走系统的打开流程，期间不能当成「主屏幕要打开它」
     BOOL _openOnLeft;
     CGFloat _openCenterY;       // 0 表示放在最上面
-    NSSet *_pendingActions;
+    id _pendingResponse;                // 小窗显示时交给 App 的 UNNotificationResponse
+#if XRS_DEBUG
+    id _lastResponse, _realResponse;    // 给 replay 命令重放用
+    NSUInteger _debugReasons;
+#endif
     int _reapplyCount;          // 连续被系统改回后台的次数
     NSUInteger _generation;     // 每次打开、关闭都加一，让还没跑完的等待失效
 }
@@ -141,10 +147,10 @@ static const int kXRSSceneTries = 30;           // 每次 0.1 秒，等 App 后�
 #pragma mark - 打开
 
 - (void)openBundleID:(NSString *)bundleID {
-    [self openBundleID:bundleID onLeft:NO centerY:0 actions:nil];
+    [self openBundleID:bundleID onLeft:NO centerY:0 response:nil];
 }
 
-- (void)openBundleID:(NSString *)bundleID onLeft:(BOOL)left centerY:(CGFloat)centerY actions:(NSSet *)actions {
+- (void)openBundleID:(NSString *)bundleID onLeft:(BOOL)left centerY:(CGFloat)centerY response:(id)response {
     if ([_bundleID isEqualToString:bundleID]) return;       // 已经开着
     NSString *reason = [self blockReasonFor:bundleID];
     if (reason) {
@@ -155,7 +161,10 @@ static const int kXRSSceneTries = 30;           // 每次 0.1 秒，等 App 后�
     _bundleID = [bundleID copy];
     _openOnLeft = left;
     _openCenterY = centerY;
-    _pendingActions = [actions copy];
+    _pendingResponse = response;
+#if XRS_DEBUG
+    if (response) _lastResponse = response;
+#endif
     NSUInteger generation = ++_generation;
     _launching = YES;
     BOOL launched = [(SpringBoard *)UIApplication.sharedApplication launchApplicationWithIdentifier:bundleID suspended:YES];
@@ -247,7 +256,12 @@ static const int kXRSSceneTries = 30;           // 每次 0.1 秒，等 App 后�
     [_presenter modifyPresentationContext:^(UIMutableScenePresentationContext *context) {
         context.presentedLayerTypes &= ~((1UL << kXRSKeyboardLayer) | (1UL << kXRSKeyboardProxyLayer));
     }];
-    [self applySettings];
+    if (_pendingResponse) [self enterForegroundWithResponse:_pendingResponse];
+    else [self applySettings];
+    _pendingResponse = nil;
+#if XRS_DEBUG
+    if (_debugReasons) dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.6 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ [self applySettings]; });
+#endif
     [_presenter activate];
     [self buildWindowIn:ws];
     [self recordWindowOpen:YES];
@@ -255,11 +269,100 @@ static const int kXRSSceneTries = 30;           // 每次 0.1 秒，等 App 后�
     [scene.layerManager addObserver:self];
     [self takeKeyboardFocus];
     [self updateKeyboard];
-    // 画面和键盘监听都接好后再交给 App，它跳转时弹出的键盘才不会漏掉
-    if (_pendingActions.count) [scene sendActions:_pendingActions];
-    _pendingActions = nil;
     [self watchSceneWithGeneration:_generation];
 }
+
+#pragma mark - 交给 App 的「点了通知」
+
+// 随「切到前台」的设置一起交，和系统正常点通知时一样，没有采用 scene 生命周期的 App 也能收到。
+// 只发一次，不按回执重发：App 处理了但没调用完成回调时，回执也可能是失败，重发会重复跳转
+- (void)enterForegroundWithResponse:(id)response {
+    id action = [[NSClassFromString(@"UISNotificationResponseAction") alloc] initWithResponse:response withHandler:^(id result) {
+        // 回执的错误码：4 是处理完了，1 是没有回应就丢掉了
+        XRSDebugLog(@"[jump] answer code=%ld", [result respondsToSelector:@selector(error)] ? (long)[[result error] code] : 0);
+    }];
+    id context = [NSClassFromString(@"UIApplicationSceneTransitionContext") new];
+    if (!action || ![context respondsToSelector:@selector(setActions:)]) {
+        XRSDebugLog(@"[jump] cannot send action=%d context=%d", action != nil, context != nil);
+        [self applySettings];
+        return;
+    }
+    [context setActions:[NSSet setWithObject:action]];
+    UIMutableApplicationSceneSettings *settings = [_scene.settings mutableCopy];
+    [self fillSettings:settings];
+#if XRS_DEBUG
+    if (_debugReasons) settings.deactivationReasons = _debugReasons;
+    XRSDebugLog(@"[jump] send fg %d->%d reasons=%lu", _scene.settings.isForeground, settings.isForeground, (unsigned long)settings.deactivationReasons);
+#endif
+    [_scene updateSettings:settings withTransitionContext:context completion:nil];
+}
+
+#if XRS_DEBUG
+// 画面设置和附加内容这类对象不支持 KVC，会抛异常，所以直接调用读取方法。只读返回对象或整数的
+static id XRSRead(id object, NSString *name) {
+    SEL sel = NSSelectorFromString(name);
+    if (![object respondsToSelector:sel]) return nil;
+    char type = [object methodSignatureForSelector:sel].methodReturnType[0];
+    if (type == '@' || type == '#') return ((id (*)(id, SEL))objc_msgSend)(object, sel);
+    if (strchr("cislqBCISLQ", type)) {
+        NSInvocation *call = [NSInvocation invocationWithMethodSignature:[object methodSignatureForSelector:sel]];
+        call.selector = sel;
+        [call invokeWithTarget:object];
+        long long value = 0;
+        [call getReturnValue:&value];
+        return @(value);
+    }
+    return [NSString stringWithFormat:@"type %c", type];
+}
+
+static NSString *XRSDescribeResponse(id response) {
+    UNNotification *n = XRSRead(response, @"notification");
+    UNNotificationContent *c = n.request.content;
+    return [NSString stringWithFormat:@"%@ origin=%@ endpoint=%d targetScene=%@ trigger=%@ content=%@ info=%lu source=%@ category=%d thread=%d targetContent=%d",
+            [response class], XRSRead(response, @"originIdentifier"), XRSRead(response, @"targetConnectionEndpoint") != nil, XRSRead(response, @"targetSceneIdentifier"),
+            [n.request.trigger class], [c class], (unsigned long)c.userInfo.count, XRSRead(n, @"sourceIdentifier"), c.categoryIdentifier.length > 0, c.threadIdentifier.length > 0, c.targetContentIdentifier != nil];
+}
+
+// 记录系统自己交「点了通知」时的状态，并留下样本给 replay 命令重放。只记类型和状态，不记通知内容
+- (void)debugSawSettings:(id)settings context:(id)context scene:(FBScene *)scene {
+    if (![context respondsToSelector:NSSelectorFromString(@"actions")]) return;
+    @try { [self debugLogRealTap:settings context:context scene:scene]; }
+    @catch (NSException *e) { XRSDebugLog(@"[real] %@ %@", e.name, e.reason); }
+}
+
+- (void)debugLogRealTap:(id)settings context:(id)context scene:(FBScene *)scene {
+    for (id action in XRSRead(context, @"actions")) {
+        if (![action isKindOfClass:NSClassFromString(@"UISNotificationResponseAction")] || scene == _scene) continue;
+        id response = XRSRead(action, @"response");
+        UIMutableApplicationSceneSettings *now = scene.settings, *next = settings;
+        XRSDebugLog(@"[real] %@ fg %d->%d reasons %lu->%lu", scene.identifier, now.isForeground, next.isForeground, (unsigned long)now.deactivationReasons, (unsigned long)next.deactivationReasons);
+        XRSDebugLog(@"[real] response %@", XRSDescribeResponse(response));
+        XRSDebugLog(@"[real] context %@ actions=%@", [context class], [[XRSRead(context, @"actions") allObjects] valueForKey:@"class"]);
+        for (NSString *key in @[@"payload", @"userLaunchEventTime", @"originatingProcess", @"_lifecycleActionType"]) {
+            if (![context respondsToSelector:NSSelectorFromString(key)]) continue;
+            id v = XRSRead(context, key);
+            XRSDebugLog(@"[real] %@=%@", key, [v isKindOfClass:NSDictionary.class] ? (id)[v allKeys] : [v isKindOfClass:NSNumber.class] ? v : (id)[v class]);
+        }
+        if (_lastResponse) {
+            NSDictionary *a = [(UNNotification *)XRSRead(_lastResponse, @"notification") request].content.userInfo, *b = [(UNNotification *)XRSRead(response, @"notification") request].content.userInfo;
+            XRSDebugLog(@"[real] same keys as last ball: %d", [[NSSet setWithArray:a.allKeys] isEqualToSet:[NSSet setWithArray:b.allKeys]]);
+        }
+        _realResponse = response;
+    }
+}
+
+// 打开小窗并重放一次「点了通知」。kind 是 real（正常点击时留下的）或 ball（从横幅拖出来的），
+// reasons 是交给 App 那一刻的 deactivationReasons，0.6 秒后恢复
+- (void)debugReplay:(NSString *)kind bundleID:(NSString *)bundleID reasons:(NSUInteger)reasons {
+    id response = [kind isEqualToString:@"real"] ? _realResponse : _lastResponse;
+    XRSDebugLog(@"[jump] replay %@ response=%@", kind, response ? XRSDescribeResponse(response) : nil);
+    if (!response) return;
+    _debugReasons = reasons;
+    if ([_bundleID isEqualToString:bundleID]) [self enterForegroundWithResponse:response];
+    else [self openBundleID:bundleID onLeft:NO centerY:0 response:response];
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(4 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ self->_debugReasons = 0; });
+}
+#endif
 
 // 连续崩溃时，用来判断是不是小窗引起的
 - (void)recordWindowOpen:(BOOL)open {
@@ -1041,7 +1144,7 @@ static BOOL XRSPanEnded(UIPanGestureRecognizer *pan) {
     _keyboardDismissed = NO;
     _movedForKeyboard = NO;
     _reapplyCount = 0;
-    _pendingActions = nil;
+    _pendingResponse = nil;
     [_presenter deactivate];
     [_presenter.presentationView removeFromSuperview];
     [_presenter invalidate];

@@ -13,6 +13,16 @@
 @interface NCNotificationRequest : NSObject
 - (NSString *)sectionIdentifier;
 - (id)userNotification;
+- (id)bulletin;
+@end
+@interface BBBulletin : NSObject
+- (NSDictionary *)context;
+@end
+@interface UNNotification (XRSPrivate)
++ (instancetype)notificationWithRequest:(UNNotificationRequest *)request date:(NSDate *)date;
+@end
+@interface UNPushNotificationTrigger (XRSPrivate)
++ (instancetype)triggerWithContentAvailable:(BOOL)available mutableContent:(BOOL)mutableContent;
 @end
 @interface NCNotificationShortLookViewController : UIViewController
 - (NCNotificationRequest *)notificationRequest;
@@ -24,9 +34,6 @@
 @end
 @interface UNNotificationResponse (XRSPrivate)
 + (instancetype)responseWithNotification:(id)notification actionIdentifier:(NSString *)identifier;
-@end
-@interface UISNotificationResponseAction : NSObject
-- (instancetype)initWithResponse:(UNNotificationResponse *)response withHandler:(id)handler;
 @end
 
 @interface XRSBannerController : NSObject
@@ -138,7 +145,7 @@
     if (dropped) {
         [ball finishDropped];
         [XRSPrelaunch keepBundleID:self.bundleID];
-        [XRSWindowController.shared openBundleID:self.bundleID onLeft:ball.side == XRSDropLeft centerY:point.y actions:[self actionsForMessage]];
+        [XRSWindowController.shared openBundleID:self.bundleID onLeft:ball.side == XRSDropLeft centerY:point.y response:[self responseForMessage]];
     } else {
         [ball finishCancelled];
     }
@@ -148,15 +155,40 @@
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC / 2), dispatch_get_main_queue(), ^{ view.alpha = 1; });
 }
 
-// 和系统「把通知拖成分屏」的做法一样：把「点了这条通知」打包交给 App，由 App 自己跳到对应的聊天
-- (NSSet *)actionsForMessage {
-    id notification = self.viewController.notificationRequest.userNotification;
+// 横幅手里的通知可能是给界面用的，不一定带触发来源和附带数据，App 要靠这些判断跳到哪里。
+// 系统点通知时用的是通知服务里的原件，它也存在 bulletin 的 context 里，优先用它
+- (UNNotification *)originalNotification {
+    NCNotificationRequest *request = self.viewController.notificationRequest;
+    UNNotification *shown = request.userNotification, *best = nil;
+    Class notificationClass = NSClassFromString(@"UNNotification");
+    id bulletin = [request respondsToSelector:@selector(bulletin)] ? request.bulletin : nil;
+    NSDictionary *context = [bulletin respondsToSelector:@selector(context)] ? [bulletin context] : nil;
+    if ([context isKindOfClass:NSDictionary.class]) {
+        for (id value in context.allValues) {
+            if (![value isKindOfClass:NSData.class]) continue;
+            UNNotification *n = [NSKeyedUnarchiver unarchivedObjectOfClass:notificationClass fromData:value error:nil];
+            if (n) best = n;
+        }
+    }
+    XRSDebugLog(@"[jump] shown=%d trigger=%@ info=%lu original=%d trigger=%@ info=%lu", shown != nil, [shown.request.trigger class], (unsigned long)shown.request.content.userInfo.count,
+                best != nil, [best.request.trigger class], (unsigned long)best.request.content.userInfo.count);
+    if (!best) best = shown;
+    // 没有触发来源、但带着推送数据的，就是远程推送
+    Class push = NSClassFromString(@"UNPushNotificationTrigger");
+    if (best && !best.request.trigger && best.request.content.userInfo[@"aps"] && [push respondsToSelector:@selector(triggerWithContentAvailable:mutableContent:)]
+        && [notificationClass respondsToSelector:@selector(notificationWithRequest:date:)]) {
+        UNNotificationRequest *r = [NSClassFromString(@"UNNotificationRequest") requestWithIdentifier:best.request.identifier content:best.request.content
+                                                                                              trigger:[push triggerWithContentAvailable:NO mutableContent:NO]];
+        best = [notificationClass notificationWithRequest:r date:best.date] ?: best;
+    }
+    return best;
+}
+
+// 等同于用户点了这条通知，交给 App 后由它自己跳到对应的聊天
+- (id)responseForMessage {
+    UNNotification *notification = [self originalNotification];
     if (!notification) return nil;
-    UNNotificationResponse *response = [NSClassFromString(@"UNNotificationResponse") responseWithNotification:notification
-                                                                                            actionIdentifier:@"com.apple.UNNotificationDefaultActionIdentifier"];
-    if (!response) return nil;
-    id action = [[NSClassFromString(@"UISNotificationResponseAction") alloc] initWithResponse:response withHandler:nil];
-    return action ? [NSSet setWithObject:action] : nil;
+    return [NSClassFromString(@"UNNotificationResponse") responseWithNotification:notification actionIdentifier:@"com.apple.UNNotificationDefaultActionIdentifier"];
 }
 @end
 
@@ -211,7 +243,7 @@ void XRSBannerInit(void) {
         @[@"NCNotificationRequest", @"userNotification"],
         @[@"UISNotificationResponseAction", @"initWithResponse:withHandler:"],
         @[@"SBApplication", @"processState"],
-        @[@"FBScene", @"sendActions:"],
+        @[@"FBScene", @"updateSettings:withTransitionContext:completion:"],
     ];
     for (NSArray<NSString *> *n in needed) {
         if (class_getInstanceMethod(NSClassFromString(n[0]), NSSelectorFromString(n[1]))) continue;
