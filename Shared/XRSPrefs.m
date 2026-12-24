@@ -35,6 +35,7 @@ static CFStringRef const kDomain = (__bridge CFStringRef)XRS_DOMAIN;
 - (BOOL)dragResize { return self.customSize && [self numberForKey:kXRSDragResize fallback:@NO].boolValue; }
 - (BOOL)bannerBall { return self.enabled && [self numberForKey:kXRSBannerBall fallback:@NO].boolValue; }
 - (BOOL)prelaunch { return [self numberForKey:kXRSPrelaunch fallback:@YES].boolValue; }
+- (NSInteger)frameRate { return [self numberForKey:kXRSFrameRate fallback:@120].integerValue == 60 ? 60 : 120; }
 - (BOOL)pullFull { return [self numberForKey:kXRSPullFull fallback:@YES].boolValue; }
 - (BOOL)holdFull { return [self numberForKey:kXRSHoldFull fallback:@YES].boolValue; }
 - (BOOL)doubleTapClose { return [self numberForKey:kXRSDoubleTapClose fallback:@YES].boolValue; }

@@ -4,6 +4,8 @@
 "允许的应用" = "Allowed Apps";
 "收到通知时先在后台启动应用，小窗打开更快。通知横幅消失后仍未打开小窗时，结束由此启动的应用。耗电量会增加。" = "Launches the app in the background when a notification arrives so the window opens faster. If no window is opened before the banner disappears, the app launched this way is closed. Uses more battery.";
 "提前启动应用" = "Launch Apps Early";
+"刷新率" = "Refresh Rate";
+"拖动通知横幅和小窗时的刷新率，下次拖动时生效。120 Hz 需要机型支持，低电量模式下仍为 60 Hz。" = "Refresh rate while dragging notification banners and the window. Takes effect on the next drag. 120 Hz requires a supported device and falls back to 60 Hz in Low Power Mode.";
 "手势" = "Gestures";
 "移动和关闭" = "Move and Close";
 "全屏" = "Full Screen";

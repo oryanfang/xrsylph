@@ -1,9 +1,20 @@
 #import "XRSFrameTicker.h"
 #import "XRSDebug.h"
+#import "XRSPrefs.h"
 
 @interface CADisplayLink (XRSPrivate)
 - (void)setHighFrameRateReason:(uint32_t)reason;
 @end
+
+void XRSRequestFrameRate(CADisplayLink *link) {
+    if (XRSPrefs.shared.frameRate == 60) {
+        link.preferredFrameRateRange = CAFrameRateRangeMake(60, 60, 60);
+        return;
+    }
+    link.preferredFrameRateRange = CAFrameRateRangeMake(80, 120, 120);
+    // 没有在 Info.plist 里声明高刷新率的进程，要附上理由才会给到 120
+    if ([link respondsToSelector:@selector(setHighFrameRateReason:)]) [link setHighFrameRateReason:1];
+}
 
 @implementation XRSFrameTicker {
     CADisplayLink *_link;       // 会强引用自己，所以必须 stop
@@ -22,9 +33,7 @@
     t->_name = [name copy];
 #endif
     t->_link = [CADisplayLink displayLinkWithTarget:t selector:@selector(tick:)];
-    t->_link.preferredFrameRateRange = CAFrameRateRangeMake(80, 120, 120);
-    // 没有在 Info.plist 里声明高刷新率的进程，要附上理由才会给到 120
-    if ([t->_link respondsToSelector:@selector(setHighFrameRateReason:)]) [t->_link setHighFrameRateReason:1];
+    XRSRequestFrameRate(t->_link);
     [t->_link addToRunLoop:NSRunLoop.mainRunLoop forMode:NSRunLoopCommonModes];
     return t;
 }

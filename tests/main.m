@@ -158,7 +158,12 @@ int main(void) {
     [p setValuesForTesting:@{}];
     CHECK(p.enabled && !p.dragResize);
     CHECK(!p.bannerBall && p.prelaunch && p.apps.count == 0);
-    CHECK(p.pullFull && p.holdFull && p.doubleTapClose);
+    CHECK(p.pullFull && p.holdFull && p.doubleTapClose && p.frameRate == 120);
+    [p setValuesForTesting:@{kXRSFrameRate: @60}];
+    CHECK(p.frameRate == 60);
+    [p setValuesForTesting:@{kXRSFrameRate: @90}];
+    CHECK(p.frameRate == 120);
+    [p setValuesForTesting:@{}];
     [p setValuesForTesting:@{kXRSEnabled: @NO, kXRSBannerBall: @YES, kXRSApps: @"x"}];
     CHECK(!p.bannerBall && p.apps.count == 0);      // 总开关关掉时，横幅功能也关
     [p setValuesForTesting:@{}];

@@ -57,6 +57,8 @@ PAGES = {
         {"cell": "PSLinkCell", "label": "手势", "detail": "XRSSubListController", "plistName": "Gestures"},
         group("键盘", "悬浮：键盘缩小，可以拖动和缩放。拼接：键盘缩小，接在小窗下方，跟着小窗移动。原生：系统大小，固定在屏幕底部。下次弹出键盘时生效。"),
         choice("键盘样式", "keyboardStyle", [0, 1, 2], ["悬浮", "拼接", "原生"], 0),
+        group(None, "拖动通知横幅和小窗时的刷新率，下次拖动时生效。120 Hz 需要机型支持，低电量模式下仍为 60 Hz。"),
+        choice("刷新率", "frameRate", [60, 120], ["60 Hz", "120 Hz"], 120),
         group("通知 · 测试版", "长按所选应用的通知横幅，拖到屏幕左侧或右侧松手，在小窗中打开这条消息。下拉展开通知不受影响。"),
         switch("长按通知打开小窗", "bannerBall", False),
         {"cell": "PSLinkCell", "label": "允许的应用", "detail": "XRSAppListController"},
@@ -113,6 +115,9 @@ EN = {
     "收到通知时先在后台启动应用，小窗打开更快。通知横幅消失后仍未打开小窗时，结束由此启动的应用。耗电量会增加。":
         "Launches the app in the background when a notification arrives so the window opens faster. If no window is opened before the banner disappears, the app launched this way is closed. Uses more battery.",
     "提前启动应用": "Launch Apps Early",
+    "刷新率": "Refresh Rate",
+    "拖动通知横幅和小窗时的刷新率，下次拖动时生效。120 Hz 需要机型支持，低电量模式下仍为 60 Hz。":
+        "Refresh rate while dragging notification banners and the window. Takes effect on the next drag. 120 Hz requires a supported device and falls back to 60 Hz in Low Power Mode.",
     "手势": "Gestures", "移动和关闭": "Move and Close", "全屏": "Full Screen",
     "双击标题栏关闭": "Double-Tap Title Bar to Close", "拉动边缘": "Pull an Edge", "按住标题栏": "Hold the Title Bar",
     "按住小窗拖动可以移动位置，标题栏可以直接拖动。推出屏幕左侧或右侧，或用力向外甩，关闭小窗。底部输入栏不能用来拖动。":

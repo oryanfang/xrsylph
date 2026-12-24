@@ -125,6 +125,38 @@
 		<dict>
 			<key>cell</key>
 			<string>PSGroupCell</string>
+			<key>footerText</key>
+			<string>拖动通知横幅和小窗时的刷新率，下次拖动时生效。120 Hz 需要机型支持，低电量模式下仍为 60 Hz。</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSLinkListCell</string>
+			<key>detail</key>
+			<string>PSListItemsController</string>
+			<key>label</key>
+			<string>刷新率</string>
+			<key>validValues</key>
+			<array>
+				<integer>60</integer>
+				<integer>120</integer>
+			</array>
+			<key>validTitles</key>
+			<array>
+				<string>60 Hz</string>
+				<string>120 Hz</string>
+			</array>
+			<key>key</key>
+			<string>frameRate</string>
+			<key>default</key>
+			<integer>120</integer>
+			<key>defaults</key>
+			<string>com.xyrith.xrsylph</string>
+			<key>PostNotification</key>
+			<string>com.xyrith.xrsylph/prefschanged</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
 			<key>label</key>
 			<string>通知 · 测试版</string>
 			<key>footerText</key>

@@ -1,5 +1,6 @@
 #import "XRSDragCard.h"
 #import "XRSDebug.h"
+#import "XRSFrameTicker.h"
 
 @interface UIImage (XRSPrivate)
 + (UIImage *)_applicationIconImageForBundleIdentifier:(NSString *)identifier format:(int)format scale:(CGFloat)scale;
@@ -148,17 +149,15 @@ static void XRSSpring(CGFloat *value, CGFloat *velocity, CGFloat target, CGFloat
     return self;
 }
 
-// 不申请的话，系统按省电的刷新率驱动，拖动时看着一顿一顿的
 - (void)requestHighFrameRate {
 #if XRS_DEBUG
     if (XRSDebugFrameRateMode == 0) return;
+    if (XRSDebugFrameRateMode == 1) {
+        _link.preferredFrameRateRange = CAFrameRateRangeMake(80, 120, 120);
+        return;
+    }
 #endif
-    _link.preferredFrameRateRange = CAFrameRateRangeMake(80, 120, 120);
-#if XRS_DEBUG
-    if (XRSDebugFrameRateMode == 1) return;
-#endif
-    // 没有在 Info.plist 里声明高刷新率的进程，要附上理由才会给到 120
-    if ([_link respondsToSelector:@selector(setHighFrameRateReason:)]) [_link setHighFrameRateReason:1];
+    XRSRequestFrameRate(_link);
 }
 
 #if XRS_DEBUG
