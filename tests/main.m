@@ -106,14 +106,20 @@ int main(void) {
     [kp setValuesForTesting:@{kXRSKeyboardScale: @"a"}];
     CHECK(kp.keyboardScale == kXRSKeyboardScaleDefault);
 
-    // 放下区域：横幅那一带不算，中间不算
-    CHECK(XRSDropSideForPoint(CGPointMake(30, 120), b) == XRSDropNone);
-    CHECK(XRSDropSideForPoint(CGPointMake(30, 400), b) == XRSDropLeft);
-    CHECK(XRSDropSideForPoint(CGPointMake(400, 400), b) == XRSDropRight);
-    CHECK(XRSDropSideForPoint(CGPointMake(215, 400), b) == XRSDropNone);
-    CHECK(CGRectContainsPoint(XRSDropZoneFrame(XRSDropLeft, b), CGPointMake(30, 400)));
-    CHECK(CGRectGetMaxX(XRSDropZoneFrame(XRSDropRight, b)) == 422);
-    CHECK(CGRectIsNull(XRSDropZoneFrame(XRSDropNone, b)));
+    // 从横幅拖出来：刚按下不算，靠边才算，到了一侧后范围放宽
+    CGPoint from = CGPointMake(40, 100);
+    CHECK(XRSDropSideForPoint(from, from, XRSDropNone, b) == XRSDropNone);
+    CHECK(XRSDropSideForPoint(CGPointMake(40, 300), from, XRSDropNone, b) == XRSDropLeft);
+    CHECK(XRSDropSideForPoint(CGPointMake(400, 300), from, XRSDropNone, b) == XRSDropRight);
+    CHECK(XRSDropSideForPoint(CGPointMake(215, 300), from, XRSDropNone, b) == XRSDropNone);
+    CHECK(XRSDropSideForPoint(CGPointMake(100, 300), from, XRSDropNone, b) == XRSDropNone);
+    CHECK(XRSDropSideForPoint(CGPointMake(100, 300), from, XRSDropLeft, b) == XRSDropLeft);
+    CHECK(XRSCollapseForDrag(from, from) == 0 && XRSCollapseForDrag(CGPointMake(40, 400), from) == 1);
+    CGSize ws = CGSizeMake(155, 228);
+    CHECK(CGRectEqualToRect(XRSDropWindowFrame(XRSDropLeft, 400, ws, b), CGRectMake(8, 286, 155, 228)));
+    CHECK(CGRectGetMaxX(XRSDropWindowFrame(XRSDropRight, 400, ws, b)) == 422);
+    CHECK(XRSDropWindowFrame(XRSDropRight, 80, ws, b).origin.y == b.top);
+    CHECK(CGRectGetMaxY(XRSDropWindowFrame(XRSDropRight, 930, ws, b)) == 924);
 
     // 偏好：空、越界、类型不对时都有可用的值
     XRSPrefs *p = [XRSPrefs new];

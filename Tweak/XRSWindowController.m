@@ -9,9 +9,7 @@
 
 static const CGFloat kXRSGrabHeight = 22;       // 把手的触摸区，浮在 App 标题栏中间，两侧留给返回和右上角按钮
 static const CGFloat kXRSGrabRatio = 0.4;
-static const CGFloat kXRSTop = 59 + 8;          // 让开灵动岛
 static const CGFloat kXRSHandle = 26;
-static const CGFloat kXRSEdge = 8;
 static const NSInteger kXRSKeyboardLayer = 3, kXRSKeyboardProxyLayer = 4;       // FBSceneLayer 的 type
 static const CGFloat kXRSKeyboardHeight = 346;  // 还不知道键盘高度时先用这个，收到通知后更正
 static const CGFloat kXRSKeyboardMinHeight = 200;      // 比这矮的只是输入法上方的工具栏，不能当成键盘高度
@@ -120,8 +118,9 @@ static const int kXRSSceneTries = 30;           // 每次 0.1 秒，等 App 后�
     FBScene *_scene;
     _UIScenePresenter *_presenter;
     BOOL _launching;            // 自己发起的后台启动也走系统的打开流程，期间不能当成「主屏幕要打开它」
-    BOOL _openOnLeft;
-    CGFloat _openCenterY;       // 0 表示放在最上面
+    CGRect _openFrame;          // 空的表示放在右上角
+    BOOL _covered;              // 横幅拖出来的卡片还盖在上面，小窗先不显示
+    void (^_ready)(void);
     id _pendingResponse;                // 小窗显示时交给 App 的 UNNotificationResponse
 #if XRS_DEBUG
     id _lastResponse, _realResponse;    // 给 replay 命令重放用
@@ -147,20 +146,42 @@ static const int kXRSSceneTries = 30;           // 每次 0.1 秒，等 App 后�
 #pragma mark - 打开
 
 - (void)openBundleID:(NSString *)bundleID {
-    [self openBundleID:bundleID onLeft:NO centerY:0 response:nil];
+    [self openBundleID:bundleID frame:CGRectNull response:nil ready:nil];
 }
 
-- (void)openBundleID:(NSString *)bundleID onLeft:(BOOL)left centerY:(CGFloat)centerY response:(id)response {
-    if ([_bundleID isEqualToString:bundleID]) return;       // 已经开着
+- (CGSize)openSizeForBundleID:(NSString *)bundleID {
+    XRSPrefs *p = XRSPrefs.shared;
+    CGSize screen = UIScreen.mainScreen.bounds.size;
+    return XRSCardSize(CGSizeMake(screen.width, round(screen.height * p.heightRatio)), [p scaleForBundleID:bundleID]);
+}
+
+- (void)reveal {
+    _covered = NO;
+    _window.alpha = 1;
+}
+
+- (void)callReady {
+    void (^ready)(void) = _ready;
+    _ready = nil;
+    if (ready) ready();
+}
+
+- (void)openBundleID:(NSString *)bundleID frame:(CGRect)frame response:(id)response ready:(void (^)(void))ready {
+    if ([_bundleID isEqualToString:bundleID]) {             // 已经开着
+        if (ready) ready();
+        return;
+    }
     NSString *reason = [self blockReasonFor:bundleID];
     if (reason) {
         XRSDebugLog(@"[window] open %@ refused: %@", bundleID, reason);
+        if (ready) ready();
         return;
     }
     if (_bundleID) [self close];        // 确定能打开新的，才关掉旧的
     _bundleID = [bundleID copy];
-    _openOnLeft = left;
-    _openCenterY = centerY;
+    _openFrame = frame;
+    _ready = [ready copy];
+    _covered = ready != nil;
     _pendingResponse = response;
 #if XRS_DEBUG
     if (response) _lastResponse = response;
@@ -270,6 +291,7 @@ static const int kXRSSceneTries = 30;           // 每次 0.1 秒，等 App 后�
     [self takeKeyboardFocus];
     [self updateKeyboard];
     [self watchSceneWithGeneration:_generation];
+    [self callReady];
 }
 
 #pragma mark - 交给 App 的「点了通知」
@@ -359,7 +381,7 @@ static NSString *XRSDescribeResponse(id response) {
     if (!response) return;
     _debugReasons = reasons;
     if ([_bundleID isEqualToString:bundleID]) [self enterForegroundWithResponse:response];
-    else [self openBundleID:bundleID onLeft:NO centerY:0 response:response];
+    else [self openBundleID:bundleID frame:CGRectNull response:response ready:nil];
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(4 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ self->_debugReasons = 0; });
 }
 #endif
@@ -529,10 +551,11 @@ static void XRSDumpViews(UIView *v, int depth, NSMutableString *out) {
     }
 
     CGSize size = [self cardSize];
-    CGRect f = CGRectMake(_openOnLeft ? 0 : _fullSize.width - size.width, _openCenterY > 0 ? _openCenterY - size.height / 2 : 0, size.width, size.height);
-    _card.frame = XRSSettledFrame(f, [self bounds]);
+    CGPoint origin = CGRectIsNull(_openFrame) ? CGPointMake(_fullSize.width - size.width, 0) : _openFrame.origin;
+    _card.frame = XRSSettledFrame((CGRect){origin, size}, [self bounds]);
     [self layoutCard];
     [_window.rootViewController.view addSubview:_card];
+    _window.alpha = _covered ? 0 : 1;
     _window.hidden = NO;        // 不调 makeKeyWindow：主 App 应当保持活跃
 }
 
@@ -590,8 +613,8 @@ static BOOL XRSUsesChinese(void) {
 - (XRSBounds)bounds {
     CGSize area = _fullSize;
     if ([self typing] && _keyboardStyle == XRSKeyboardNative) area.height = [self keyboardTop];
-    if ([self typing] && _keyboardStyle == XRSKeyboardAttached) area.height -= kXRSKeyboardBottom - kXRSEdge + [self keyboardSize].height;
-    return (XRSBounds){area, kXRSTop, kXRSEdge};
+    if ([self typing] && _keyboardStyle == XRSKeyboardAttached) area.height -= kXRSKeyboardBottom - kXRSWindowEdge + [self keyboardSize].height;
+    return (XRSBounds){area, kXRSWindowTop, kXRSWindowEdge};
 }
 
 // 和键盘相接的一边不留圆角，两块才像一个整体
@@ -848,7 +871,7 @@ static BOOL XRSPanEnded(UIPanGestureRecognizer *pan) {
 
 // 悬浮键盘可放的范围
 - (XRSBounds)keyboardBounds {
-    return (XRSBounds){CGSizeMake(_fullSize.width, _fullSize.height - kXRSKeyboardBottom + kXRSEdge), kXRSTop, kXRSEdge};
+    return (XRSBounds){CGSizeMake(_fullSize.width, _fullSize.height - kXRSKeyboardBottom + kXRSWindowEdge), kXRSWindowTop, kXRSWindowEdge};
 }
 
 // 只有拼接时才和小窗的位置有关
@@ -857,7 +880,7 @@ static BOOL XRSPanEnded(UIPanGestureRecognizer *pan) {
     if (_keyboardStyle == XRSKeyboardNative) return CGRectMake(0, [self keyboardTop], size.width, size.height);
     if (_keyboardStyle == XRSKeyboardFloating) return XRSPanelFrame(size, _keyboardPlace, [self keyboardBounds]);
     if (!_keyboardGrown) size.height = 0;
-    return XRSFrameUnderCard(card, size, (XRSBounds){_fullSize, kXRSTop, kXRSEdge});
+    return XRSFrameUnderCard(card, size, (XRSBounds){_fullSize, kXRSWindowTop, kXRSWindowEdge});
 }
 
 // 键盘画面始终是整屏大小，这里把其中键盘那一块缩放后对齐到 _keyboardClip。
@@ -974,7 +997,7 @@ static BOOL XRSPanEnded(UIPanGestureRecognizer *pan) {
     CGRect old = _movedForKeyboard ? _frameBeforeKeyboard : _card.frame;
     CGSize size = [self cardSize];
     CGRect f = CGRectMake(CGRectGetMidX(old) - size.width / 2, old.origin.y, size.width, size.height);
-    return XRSSettledFrame(f, (XRSBounds){_fullSize, kXRSTop, kXRSEdge});
+    return XRSSettledFrame(f, (XRSBounds){_fullSize, kXRSWindowTop, kXRSWindowEdge});
 }
 
 - (void)avoidKeyboard {
@@ -1156,5 +1179,7 @@ static BOOL XRSPanEnded(UIPanGestureRecognizer *pan) {
     _controls = nil;
     _scene = nil;
     _bundleID = nil;
+    _covered = NO;
+    [self callReady];
 }
 @end

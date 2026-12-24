@@ -9,8 +9,12 @@
 - (void)openBundleID:(NSString *)bundleID;
 // 设置里的大小变了，正开着的小窗跟着变
 - (void)reloadScale;
-// 从横幅拖出来：开在指定的一边，竖直方向对准松手的位置。response 是「点了这条通知」，随画面一起交给 App，由它自己进入那条消息
-- (void)openBundleID:(NSString *)bundleID onLeft:(BOOL)left centerY:(CGFloat)centerY response:(id)response;
+// 这个 App 的小窗打开时有多大
+- (CGSize)openSizeForBundleID:(NSString *)bundleID;
+// 从横幅拖出来：开在 frame。response 是「点了这条通知」，随画面一起交给 App，由它自己进入那条消息。
+// 小窗先不显示，等 reveal；ready 在小窗搭好或打不开时调用一次
+- (void)openBundleID:(NSString *)bundleID frame:(CGRect)frame response:(id)response ready:(void (^)(void))ready;
+- (void)reveal;
 // 现在不能打开的原因，nil 表示可以
 - (NSString *)blockReasonFor:(NSString *)bundleID;
 - (UIWindowScene *)windowScene;

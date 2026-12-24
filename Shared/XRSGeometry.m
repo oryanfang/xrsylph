@@ -57,18 +57,18 @@ CGFloat XRSContentHeightAboveKeyboard(CGFloat height, CGFloat topInset, CGFloat 
     return MIN(height, MAX(min, keyboardTop - topInset));
 }
 
-static const CGFloat kZoneWidth = 110, kZoneTop = 110;     // kZoneTop 从 top 往下算，要低过横幅
-
-CGRect XRSDropZoneFrame(XRSDropSide side, XRSBounds b) {
-    CGFloat y = b.top + kZoneTop, height = b.screen.height - y - b.edge * 5;
-    if (side == XRSDropLeft) return CGRectMake(b.edge, y, kZoneWidth, height);
-    if (side == XRSDropRight) return CGRectMake(b.screen.width - b.edge - kZoneWidth, y, kZoneWidth, height);
-    return CGRectNull;
+XRSDropSide XRSDropSideForPoint(CGPoint p, CGPoint start, XRSDropSide current, XRSBounds b) {
+    if (p.y - start.y < 70 && fabs(p.x - start.x) < 150) return XRSDropNone;
+    CGFloat edge = current == XRSDropNone ? 88 : 106;
+    if (p.x < edge) return XRSDropLeft;
+    return p.x > b.screen.width - edge ? XRSDropRight : XRSDropNone;
 }
 
-XRSDropSide XRSDropSideForPoint(CGPoint p, XRSBounds b) {
-    if (p.y < b.top + kZoneTop) return XRSDropNone;
-    if (p.x <= b.edge + kZoneWidth) return XRSDropLeft;
-    if (p.x >= b.screen.width - b.edge - kZoneWidth) return XRSDropRight;
-    return XRSDropNone;
+CGFloat XRSCollapseForDrag(CGPoint p, CGPoint start) {
+    return XRSClampScale((hypot((p.x - start.x) * 0.6, p.y - start.y) - 14) / 120, 0, 1);
+}
+
+CGRect XRSDropWindowFrame(XRSDropSide side, CGFloat centerY, CGSize size, XRSBounds b) {
+    CGFloat x = side == XRSDropLeft ? b.edge : b.screen.width - size.width - b.edge;
+    return XRSDraggedFrame(CGRectMake(x, round(centerY - size.height / 2), size.width, size.height), b);
 }

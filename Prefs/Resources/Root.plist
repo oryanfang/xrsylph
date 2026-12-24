@@ -114,7 +114,7 @@
 			<key>label</key>
 			<string>通知 · 测试版</string>
 			<key>footerText</key>
-			<string>长按所选应用的通知横幅，横幅会缩成小球；拖到屏幕左侧或右侧松手，在小窗中打开这条消息。下拉展开通知不受影响。</string>
+			<string>长按所选应用的通知横幅，拖到屏幕左侧或右侧松手，在小窗中打开这条消息。下拉展开通知不受影响。</string>
 		</dict>
 		<dict>
 			<key>cell</key>

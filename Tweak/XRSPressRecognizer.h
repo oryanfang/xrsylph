@@ -10,4 +10,6 @@ typedef NS_ENUM(NSInteger, XRSPressPhase) { XRSPressBegan, XRSPressMoved, XRSPre
 @property (nonatomic, copy) BOOL (^shouldBegin)(void);
 // 坐标是屏幕坐标
 @property (nonatomic, copy) void (^handler)(XRSPressPhase phase, CGPoint point);
+// 手指按下时 YES；没等到长按成立就结束时 NO。长按成立后不再调用
+@property (nonatomic, copy) void (^touching)(BOOL down);
 @end

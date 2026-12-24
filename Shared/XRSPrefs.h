@@ -19,7 +19,7 @@
 #define kXRSKeyboardX @"keyboardX"          // 悬浮键盘的位置，见 XRSPanelFrame
 #define kXRSKeyboardY @"keyboardY"
 #define kXRSBoot @"boot"                    // 连续崩溃保护的状态，见 XRSBootGuard
-#define kXRSBannerBall @"bannerBall"        // 测试版：长按横幅变小球，默认关
+#define kXRSBannerBall @"bannerBall"        // 测试版：长按横幅拖出小窗，默认关
 #define kXRSPrelaunch @"prelaunch"          // 来消息时提前在后台启动，更耗电，默认关
 #define kXRSApps @"apps"                    // 白名单，包名数组
 #define kXRSLanguage @"prefsLanguage"       // 0 跟随系统，1 中文，2 英文

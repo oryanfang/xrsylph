@@ -10,6 +10,7 @@ static const CGFloat kXRSPressSlop = 10;        // 计时期间手指移动超�
     CGPoint _start, _last;
     NSUInteger _press;      // 每次触摸加一，让上一次的计时失效
     BOOL _active;
+    BOOL _down;             // 按下了，长按还没成立
 }
 
 - (instancetype)init { return [super initWithTarget:nil action:NULL]; }
@@ -32,17 +33,30 @@ static const CGFloat kXRSPressSlop = 10;        // 计时期间手指移动超�
     _start = _last = [self pointOf:_touch];
     NSUInteger press = ++_press;
     XRSDebugLog(@"[press] touch down");
+    [self setTouching];
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(kXRSPressSeconds * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
         if (press == self->_press && self->_touch && !self->_active) [self activate];
     });
 }
 
+- (void)setTouching {
+    _down = YES;
+    if (self.touching) self.touching(YES);
+}
+- (void)endTouching {
+    if (!_down) return;
+    _down = NO;
+    if (self.touching) self.touching(NO);
+}
+
 - (void)activate {
     if (self.shouldBegin && !self.shouldBegin()) {
+        [self endTouching];
         self.state = UIGestureRecognizerStateFailed;
         return;
     }
     _active = YES;
+    _down = NO;
     // 取消横幅上其他正在进行的手势，否则松手时会被当成点按，移动时横幅会跟着手指走
     for (UIView *v = _touch.view ?: self.view; v; v = v.superview) {
         for (UIGestureRecognizer *g in v.gestureRecognizers) {
@@ -65,6 +79,7 @@ static const CGFloat kXRSPressSlop = 10;        // 计时期间手指移动超�
         if (self.handler) self.handler(XRSPressMoved, _last);
     } else if (hypot(_last.x - _start.x, _last.y - _start.y) > kXRSPressSlop) {
         XRSDebugLog(@"[press] moved too early");
+        [self endTouching];
         self.state = UIGestureRecognizerStateFailed;
     }
 }
@@ -86,6 +101,7 @@ static const CGFloat kXRSPressSlop = 10;        // 计时期间手指移动超�
     _active = NO;
     _touch = nil;
     _press++;
+    [self endTouching];
     self.state = active ? state : UIGestureRecognizerStateFailed;
     if (active && self.handler) self.handler(phase, _last);
 }
@@ -97,6 +113,7 @@ static const CGFloat kXRSPressSlop = 10;        // 计时期间手指移动超�
     _active = NO;
     _touch = nil;
     _press++;
+    [self endTouching];
     if (active && self.handler) self.handler(XRSPressCancelled, _last);
 }
 @end

@@ -1,7 +1,7 @@
 #import <UIKit/UIKit.h>
 #import <UserNotifications/UserNotifications.h>
 #import <objc/runtime.h>
-#import "XRSBall.h"
+#import "XRSDragCard.h"
 #import "XRSBanner.h"
 #import "XRSDebug.h"
 #import "XRSPrefs.h"
@@ -36,6 +36,16 @@
 + (instancetype)responseWithNotification:(id)notification actionIdentifier:(NSString *)identifier;
 @end
 
+static XRSBounds XRSCardBounds(void) { return (XRSBounds){UIScreen.mainScreen.bounds.size, kXRSWindowTop, kXRSWindowEdge}; }
+
+// 卡片长成小窗的大小后才露出小窗，小窗搭好后卡片才淡掉，两边谁先好都不会闪
+static void XRSOpenFromCard(XRSDragCard *card, NSString *bundleID, id response) {
+    XRSWindowController *window = XRSWindowController.shared;
+    CGRect frame = XRSDropWindowFrame(card.side, card.finger.y, [window openSizeForBundleID:bundleID], XRSCardBounds());
+    [card growInto:frame then:^{ [window reveal]; }];
+    [window openBundleID:bundleID frame:frame response:response ready:^{ [card windowReady]; }];
+}
+
 @interface XRSBannerController : NSObject
 @property (nonatomic, weak) SBNotificationBannerDestination *destination;
 @property (nonatomic, weak) id presentable;
@@ -43,7 +53,9 @@
 @property (nonatomic, copy) NSString *bundleID;
 @property (nonatomic, weak) XRSPressRecognizer *pressGesture;
 @property (nonatomic) BOOL expanding;       // 系统正在展开这条通知
-@property (nonatomic, strong) XRSBall *ball;
+@property (nonatomic, strong) XRSDragCard *card;
+@property (nonatomic, strong) XRSDragCard *returning;   // 松手后正在变回横幅
+@property (nonatomic) NSUInteger dragCount;
 @end
 
 @implementation XRSBannerController
@@ -57,7 +69,7 @@
 
 - (void)bannerWillAppear:(id)presentable destination:(SBNotificationBannerDestination *)destination {
     XRSPrefs *prefs = XRSPrefs.shared;
-    if (!prefs.bannerBall || self.ball) return;
+    if (!prefs.bannerBall || self.card) return;
     NCNotificationShortLookViewController *vc = [destination _notificationViewControllerFromPresentable:presentable];
     if (![vc isKindOfClass:NSClassFromString(@"NCNotificationShortLookViewController")]) return;
     NSString *bundleID = vc.notificationRequest.sectionIdentifier;
@@ -85,6 +97,7 @@
     __weak NCNotificationShortLookViewController *weakVC = vc;
     press.shouldBegin = ^BOOL { return [weakSelf owns:weakVC]; };
     press.handler = ^(XRSPressPhase phase, CGPoint point) { [weakSelf press:phase at:point view:weakVC.viewIfLoaded]; };
+    press.touching = ^(BOOL down) { [weakSelf touching:down view:weakVC.viewIfLoaded owned:[weakSelf owns:weakVC]]; };
     [vc.view addGestureRecognizer:press];
     self.pressGesture = press;
     XRSDebugLog(@"[banner] ready %@", bundleID);
@@ -93,10 +106,12 @@
 - (void)bannerDidDisappear:(id)presentable {
     // 同一个 App 的新横幅会替换旧的，只有最后一条消失才算结束
     if (!presentable || presentable != self.presentable) return;
-    if (self.ball) {
-        [self.ball finishCancelled];
-        self.ball = nil;
+    if (self.card) {
+        [self.card fadeAway];
+        self.card = nil;
     }
+    [self.returning fadeAway];
+    self.returning = nil;
     [XRSPrelaunch finishBundleID:self.bundleID];
     self.presentable = nil;
     self.viewController = nil;
@@ -108,26 +123,41 @@
     return viewController && viewController == self.viewController && !self.expanding && ![XRSWindowController.shared blockReasonFor:self.bundleID];
 }
 
+// 按住时横幅先轻轻压下去，长按成立后卡片从这个大小浮起来。稍等一下再开始，轻点和下拉时看不到
+- (void)touching:(BOOL)down view:(UIView *)view owned:(BOOL)owned {
+    if (down && !owned) return;
+    [UIView animateWithDuration:down ? 0.25 : 0.2 delay:down ? 0.1 : 0 options:UIViewAnimationOptionAllowUserInteraction | UIViewAnimationOptionBeginFromCurrentState | UIViewAnimationOptionCurveEaseOut animations:^{
+        view.transform = down ? CGAffineTransformMakeScale(kXRSCardPressed, kXRSCardPressed) : CGAffineTransformIdentity;
+    } completion:nil];
+}
+
 - (void)press:(XRSPressPhase)phase at:(CGPoint)point view:(UIView *)view {
     switch (phase) {
-        case XRSPressBegan:
-            XRSDebugLog(@"[banner] ball %@", self.bundleID);
-            self.ball = [[XRSBall alloc] initWithBundleID:self.bundleID windowScene:XRSWindowController.shared.windowScene
-                                                   bounds:(XRSBounds){UIScreen.mainScreen.bounds.size, 67, 8} from:point];
+        case XRSPressBegan: {
+            XRSDebugLog(@"[banner] card %@", self.bundleID);
+            self.dragCount++;
+            [self.returning fadeAway];      // 上一次还在弹回来的途中又按下了
+            self.returning = nil;
+            view.alpha = 1;                 // 截图要用正常显示的横幅
+            self.card = [[XRSDragCard alloc] initWithBundleID:self.bundleID windowScene:XRSWindowController.shared.windowScene
+                                                       bounds:XRSCardBounds() banner:view from:point];
             // 横幅只变透明、不移走：手势挂在它上面，移走后拖动会中断
             [self.destination _cancelReplaceAndDismissTimers];
-            view.alpha = 0;
+            [view.layer removeAllAnimations];
+            view.transform = CGAffineTransformIdentity;
+            view.alpha = 0;                 // 卡片这时和横幅一模一样，直接换上
             break;
+        }
         case XRSPressMoved:
-            [self.ball moveTo:point];
+            [self.card moveTo:point];
             break;
         case XRSPressEnded:
-            if (!self.ball) return;
-            [self.ball moveTo:point];
-            [self endDragAt:point dropped:self.ball.side != XRSDropNone];
+            if (!self.card) return;
+            [self.card moveTo:point];
+            [self endDragDropped:self.card.side != XRSDropNone];
             break;
         case XRSPressCancelled:
-            if (self.ball) [self endDragAt:point dropped:NO];
+            if (self.card) [self endDragDropped:NO];
             break;
     }
 }
@@ -135,25 +165,37 @@
 // 下拉展开和长按共用系统的一个判断。展开期间放行，不然下拉也会被挡住
 - (void)allowExpanding {
     self.expanding = YES;
+    self.dragCount++;       // 取消拖动后排好的收起作废，不然会把正在回复的展开通知关掉
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC), dispatch_get_main_queue(), ^{ self.expanding = NO; });
 }
 
-- (void)endDragAt:(CGPoint)point dropped:(BOOL)dropped {
-    XRSBall *ball = self.ball;
-    self.ball = nil;
-    XRSDebugLog(@"[banner] drop %@ side=%ld", self.bundleID, (long)(dropped ? ball.side : 0));
-    if (dropped) {
-        [ball finishDropped];
-        [XRSPrelaunch keepBundleID:self.bundleID];
-        [XRSWindowController.shared openBundleID:self.bundleID onLeft:ball.side == XRSDropLeft centerY:point.y response:[self responseForMessage]];
-    } else {
-        [ball finishCancelled];
-    }
-    // 横幅照常收起，通知留在通知中心
-    [self.destination _dismissPresentedBannerAnimated:NO reason:@"xrsylph" forceIfSticky:YES];
+- (void)endDragDropped:(BOOL)dropped {
+    XRSDragCard *card = self.card;
+    self.card = nil;
+    XRSDebugLog(@"[banner] drop %@ side=%ld", self.bundleID, (long)(dropped ? card.side : XRSDropNone));
     UIView *view = self.viewController.viewIfLoaded;
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC / 2), dispatch_get_main_queue(), ^{ view.alpha = 1; });
+    if (dropped) {
+        [XRSPrelaunch keepBundleID:self.bundleID];
+        XRSOpenFromCard(card, self.bundleID, [self responseForMessage]);
+        // 横幅照常收起，通知留在通知中心
+        [self dismissBannerAnimated:NO];
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC / 2), dispatch_get_main_queue(), ^{ view.alpha = 1; });
+        return;
+    }
+    // 取消后变回横幅，停一会儿再收起，这期间还能再按一次
+    self.returning = card;
+    [card returnThen:^{
+        view.alpha = 1;
+        self.returning = nil;
+    }];
+    NSUInteger count = self.dragCount;
+    id presentable = self.presentable;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(2.5 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        if (count == self.dragCount && !self.expanding && presentable && presentable == self.presentable) [self dismissBannerAnimated:YES];
+    });
 }
+
+- (void)dismissBannerAnimated:(BOOL)animated { [self.destination _dismissPresentedBannerAnimated:animated reason:@"xrsylph" forceIfSticky:YES]; }
 
 // 横幅手里的通知可能是给界面用的，不一定带触发来源和附带数据，App 要靠这些判断跳到哪里。
 // 系统点通知时用的是通知服务里的原件，它也存在 bulletin 的 context 里，优先用它
@@ -209,7 +251,7 @@
 }
 %end
 
-// 白名单 App 的横幅长按让给小球，下拉展开不受影响
+// 白名单 App 的横幅长按让给拖出小窗，下拉展开不受影响
 %hook NCNotificationShortLookViewController
 - (BOOL)presentLongLookAnimated:(BOOL)animated trigger:(NSInteger)trigger completion:(id)completion {
     if ([XRSBannerController.shared owns:self]) {
@@ -253,3 +295,21 @@ void XRSBannerInit(void) {
     if (!class_getClassMethod(NSClassFromString(@"UNNotificationResponse"), @selector(responseWithNotification:actionIdentifier:))) return;
     %init(Banner);
 }
+
+#if XRS_DEBUG
+// 不用真的来消息，按固定路线拖一次：left / right 拖到那一侧，out 在中间松手
+void XRSBannerDebugDrag(NSString *bundleID, NSString *where) {
+    XRSWindowController *window = XRSWindowController.shared;
+    CGFloat width = UIScreen.mainScreen.bounds.size.width;
+    CGPoint from = CGPointMake(width / 2, 98), to = CGPointMake([where isEqualToString:@"left"] ? 40 : [where isEqualToString:@"right"] ? width - 40 : width / 2, 360);
+    XRSDragCard *card = [[XRSDragCard alloc] initWithBundleID:bundleID windowScene:window.windowScene bounds:XRSCardBounds() banner:nil from:from];
+    for (int i = 0; i <= 100; i++) dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)((0.3 + i * 0.008) * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        [card moveTo:CGPointMake(from.x + (to.x - from.x) * i / 100, from.y + (to.y - from.y) * i / 100)];
+    });
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.6 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        XRSDebugLog(@"[banner] debug drop side=%ld", (long)card.side);
+        if (card.side != XRSDropNone) XRSOpenFromCard(card, bundleID, nil);
+        else [card returnThen:^{ XRSDebugLog(@"[banner] debug returned %d", card != nil); }];
+    });
+}
+#endif
