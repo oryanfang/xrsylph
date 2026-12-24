@@ -1,4 +1,5 @@
 #import "XRSRootListController.h"
+#import "XRSBootGuard.h"
 #import "XRSCells.h"
 #import "XRSLocalize.h"
 #import "XRSPrefs.h"
@@ -47,8 +48,8 @@
     uname(&u);
     XRSPrefs *p = XRSPrefs.shared;
     NSString *version = [[NSBundle bundleForClass:self.class] objectForInfoDictionaryKey:@"CFBundleShortVersionString"];
-    UIPasteboard.generalPasteboard.string = [NSString stringWithFormat:@"xrsylph %@\niOS %@\n%s\nenabled=%d scale=%.2f height=%.2f remember=%d keyboard=%ld/%.2f",
-        version, UIDevice.currentDevice.systemVersion, u.machine, p.enabled, p.defaultScale, p.heightRatio, p.rememberScale, (long)p.keyboardStyle, p.keyboardScale];
+    UIPasteboard.generalPasteboard.string = [NSString stringWithFormat:@"xrsylph %@\niOS %@\n%s\nenabled=%d scale=%.2f height=%.2f remember=%d keyboard=%ld/%.2f crashOff=%d",
+        version, UIDevice.currentDevice.systemVersion, u.machine, p.enabled, p.defaultScale, p.heightRatio, p.rememberScale, (long)p.keyboardStyle, p.keyboardScale, XRSBootStateIsDisabled(p.bootState)];
     UIAlertController *a = [UIAlertController alertControllerWithTitle:XRSL(@"已复制") message:nil preferredStyle:UIAlertControllerStyleAlert];
     [a addAction:[UIAlertAction actionWithTitle:XRSL(@"好") style:UIAlertActionStyleDefault handler:nil]];
     [self presentViewController:a animated:YES completion:nil];
@@ -69,4 +70,24 @@
 
 @implementation XRSRootListController
 - (NSString *)plistName { return @"Root"; }
+
+// 因为连续崩溃自动停用时，在最上面说明原因并提供恢复按钮
+- (NSArray *)specifiers {
+    if (_specifiers) return _specifiers;
+    NSMutableArray *list = [[super specifiers] mutableCopy];
+    if (XRSBootStateIsDisabled(XRSPrefs.shared.bootState)) {
+        PSSpecifier *group = [PSSpecifier groupSpecifierWithName:nil];
+        [group setProperty:XRSL(@"SpringBoard 连续三次启动后很快退出，插件已自动停用。重新启用后立即生效；再次出现时，请先停用最近安装的其他插件再试。") forKey:@"footerText"];
+        PSSpecifier *button = [PSSpecifier preferenceSpecifierNamed:XRSL(@"重新启用") target:self set:nil get:nil detail:nil cell:PSButtonCell edit:nil];
+        button->action = @selector(xrsEnableAgain);
+        [list insertObjects:@[group, button] atIndexes:[NSIndexSet indexSetWithIndexesInRange:NSMakeRange(0, 2)]];
+    }
+    _specifiers = list;
+    return _specifiers;
+}
+
+- (void)xrsEnableAgain {
+    XRSWritePref(kXRSBoot, nil, YES);
+    [self reloadSpecifiers];
+}
 @end

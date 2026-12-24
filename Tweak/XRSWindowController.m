@@ -1,5 +1,6 @@
 #import "XRSWindowController.h"
 #import "XRSPrivate.h"
+#import "XRSBootGuard.h"
 #import "XRSDebug.h"
 #import "XRSGeometry.h"
 #import "XRSPrefs.h"
@@ -110,6 +111,9 @@ static const int kXRSSceneTries = 30;           // 每次 0.1 秒，等 App 后�
     CGFloat _scale, _scaleAtStart;
     UIEdgeInsets _savedSafeArea, _savedPeriphery;       // 打开小窗前的值，还给系统时恢复
     BOOL _savedStatusBarDisabled;
+    CGRect _savedFrame;
+    UIInterfaceOrientation _savedOrientation;
+    NSUInteger _savedReasons;
     FBScene *_scene;
     _UIScenePresenter *_presenter;
     BOOL _launching;            // 自己发起的后台启动也走系统的打开流程，期间不能当成「主屏幕要打开它」
@@ -201,8 +205,16 @@ static const int kXRSSceneTries = 30;           // 每次 0.1 秒，等 App 后�
         [self tearDown];
         return;
     }
-    for (NSString *name in @[@"isForeground", @"frame", @"safeAreaInsetsPortrait", @"peripheryInsets", @"statusBarDisabled", @"deactivationReasons"]) {
+    for (NSString *name in @[@"isForeground", @"frame", @"safeAreaInsetsPortrait", @"peripheryInsets", @"statusBarDisabled", @"deactivationReasons", @"interfaceOrientation"]) {
         if ([scene.settings respondsToSelector:NSSelectorFromString(name)]) continue;
+        XRSDebugLog(@"[window] settings has no %@, give up", name);
+        [self tearDown];
+        return;
+    }
+    // 这几个写入方法有的在运行时才生成，只能在实际的对象上检查
+    id writable = [scene.settings mutableCopy];
+    for (NSString *name in @[@"setForeground:", @"setFrame:", @"setInterfaceOrientation:", @"setSafeAreaInsetsPortrait:", @"setPeripheryInsets:", @"setStatusBarDisabled:", @"setDeactivationReasons:"]) {
+        if ([writable respondsToSelector:NSSelectorFromString(name)]) continue;
         XRSDebugLog(@"[window] settings has no %@, give up", name);
         [self tearDown];
         return;
@@ -216,6 +228,9 @@ static const int kXRSSceneTries = 30;           // 每次 0.1 秒，等 App 后�
     _topInset = _savedSafeArea.top > 0 ? _savedSafeArea.top : 59;
     _savedPeriphery = scene.settings.peripheryInsets;
     _savedStatusBarDisabled = scene.settings.statusBarDisabled;
+    _savedFrame = scene.settings.frame;
+    _savedOrientation = scene.settings.interfaceOrientation;
+    _savedReasons = scene.settings.deactivationReasons;
     _presenter = [scene.uiPresentationManager createPresenterWithIdentifier:@"com.xyrith.xrsylph" priority:kXRSPriority];
     [_presenter modifyPresentationContext:^(UIMutableScenePresentationContext *context) {
         context.presentedLayerTypes &= ~((1UL << kXRSKeyboardLayer) | (1UL << kXRSKeyboardProxyLayer));
@@ -223,11 +238,18 @@ static const int kXRSSceneTries = 30;           // 每次 0.1 秒，等 App 后�
     [self applySettings];
     [_presenter activate];
     [self buildWindowIn:ws];
+    [self recordWindowOpen:YES];
     XRSDebugLog(@"[window] presented %@ view=%@", scene.identifier, NSStringFromClass(_presenter.presentationView.class));
     [scene.layerManager addObserver:self];
     [self takeKeyboardFocus];
     [self updateKeyboard];
     [self watchSceneWithGeneration:_generation];
+}
+
+// 连续崩溃时，用来判断是不是小窗引起的
+- (void)recordWindowOpen:(BOOL)open {
+    XRSWritePref(kXRSBoot, XRSBootStateSettingWindowOpen(XRSPrefs.shared.bootState, open), NO);
+    [XRSPrefs.shared reload];
 }
 
 - (CGSize)sceneSize {
@@ -265,18 +287,29 @@ static const int kXRSSceneTries = 30;           // 每次 0.1 秒，等 App 后�
     return m;
 }
 
-// 恢复成整屏的设置，全屏打开时才不会露出缩短过的画面
+static BOOL XRSIsFullScreen(CGSize size, CGSize full) {
+    return CGSizeEqualToSize(size, full) || CGSizeEqualToSize(size, CGSizeMake(full.height, full.width));
+}
+
+// 恢复成打开小窗前的设置，全屏打开时才不会露出缩短过的画面
 - (void)restoreScene:(FBScene *)scene background:(BOOL)background {
     if (!scene.isValid) return;
-    CGRect full = {CGPointZero, _fullSize};
+    // 记下的大小不是整屏时不用它，否则会一直带着错误的大小
+    BOOL usable = XRSIsFullScreen(_savedFrame.size, _fullSize) && _savedOrientation != UIInterfaceOrientationUnknown;
+    CGRect frame = usable ? _savedFrame : (CGRect){CGPointZero, _fullSize};
+    UIInterfaceOrientation orientation = usable ? _savedOrientation : UIInterfaceOrientationPortrait;
     UIEdgeInsets safe = _savedSafeArea, periphery = _savedPeriphery;
     BOOL statusBarDisabled = _savedStatusBarDisabled;
+    NSUInteger reasons = _savedReasons;
     [scene updateSettingsWithBlock:^(UIMutableApplicationSceneSettings *settings) {
-        settings.frame = full;
+        settings.frame = frame;
+        settings.interfaceOrientation = orientation;
         settings.safeAreaInsetsPortrait = safe;
         settings.peripheryInsets = periphery;
         settings.statusBarDisabled = statusBarDisabled;
-        if (background) settings.foreground = NO;
+        if (!background) return;        // 转全屏时 App 一直在前台，活跃状态由系统接手
+        settings.deactivationReasons = reasons;
+        settings.foreground = NO;
     }];
 }
 
@@ -874,6 +907,24 @@ static BOOL XRSPanEnded(UIPanGestureRecognizer *pan) {
     return front ? [self sceneForBundleID:front] : nil;
 }
 
+- (void)debugCheck:(NSString *)bundleID {
+    NSString *front = [(SpringBoard *)UIApplication.sharedApplication _accessibilityFrontMostApplication].bundleIdentifier;
+    FBScene *scene = [self sceneForBundleID:bundleID];
+    UIMutableApplicationSceneSettings *now = scene.settings;
+    id focus = nil;
+    @try { focus = [(id)[self focusController] valueForKey:@"externalSceneWithFocus"]; } @catch (NSException *e) {}
+    CGSize full = UIScreen.mainScreen.bounds.size;
+    BOOL isFront = [front isEqualToString:bundleID], big = XRSIsFullScreen(now.frame.size, full);
+    BOOL ok = isFront && big && now.isForeground && now.deactivationReasons == 0 && !now.statusBarDisabled && focus == scene && !_bundleID;
+    XRSDebugLog(@"[check] %@ ok=%d front=%d fg=%d full=%d size=%@ reasons=%lu orientation=%ld statusBarOff=%d focus=%d window=%d", bundleID, ok, isFront, now.isForeground, big,
+                NSStringFromCGSize(now.frame.size), (unsigned long)now.deactivationReasons, (long)now.interfaceOrientation, now.statusBarDisabled, focus == scene, _bundleID != nil);
+}
+
+- (void)debugWindowLevel:(CGFloat)level {
+    _window.windowLevel = level;
+    XRSDebugLog(@"[window] level=%.0f", level);
+}
+
 - (void)debugFocusMainApp:(BOOL)mainApp {
     FBScene *scene = mainApp ? [self mainAppScene] : _scene;
     XRSDebugLog(@"[keyboard] debug focus main=%d scene=%d", mainApp, scene != nil);
@@ -910,8 +961,17 @@ static BOOL XRSPanEnded(UIPanGestureRecognizer *pan) {
     XRSDebugLog(@"[window] hand off %@", _bundleID);
     FBScene *scene = _scene;
     [self animateSnapshotAway];
-    [self tearDown];
+    // 键盘的归属留给这个 App：先撤掉的话，全屏后系统不一定会重新交给它
+    [self tearDownKeepingFocus:YES];
     [self restoreScene:scene background:NO];
+    // 不等系统确认，以免拖住打开过程；过一会儿再核对，画面大小不对就补一次
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC / 2), dispatch_get_main_queue(), ^{
+        if (!scene.isValid || [self hostsScene:scene]) return;
+        CGSize size = scene.settings.frame.size;
+        if (XRSIsFullScreen(size, self->_fullSize)) return;
+        XRSDebugLog(@"[window] hand off left size %@, restore again", NSStringFromCGSize(size));
+        [self restoreScene:scene background:NO];
+    });
 }
 
 // 画面马上交还给系统，收起动画用截图播放：动画和交还互不等待，动画出问题也不会卡住全屏打开
@@ -936,9 +996,12 @@ static BOOL XRSPanEnded(UIPanGestureRecognizer *pan) {
     }];
 }
 
-- (void)tearDown {
+- (void)tearDown { [self tearDownKeepingFocus:NO]; }
+
+- (void)tearDownKeepingFocus:(BOOL)keepFocus {
     _generation++;
-    if (_scene.isValid) [[self focusController] removeKeyboardFocusFromScene:_scene];
+    if (_presenter) [self recordWindowOpen:NO];
+    if (_scene.isValid && !keepFocus) [[self focusController] removeKeyboardFocusFromScene:_scene];
     [_scene.layerManager removeObserver:self];
     [self hideKeyboard];
     _keyboardDismissed = NO;

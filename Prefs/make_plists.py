@@ -68,7 +68,8 @@ PAGES = {
 }
 
 # 代码里用到的文字
-CODE_STRINGS = ["推荐", "已复制", "好", "取消", "重置", "所有设置将恢复为默认值。"]
+CODE_STRINGS = ["重新启用", "SpringBoard 连续三次启动后很快退出，插件已自动停用。重新启用后立即生效；再次出现时，请先停用最近安装的其他插件再试。",
+                "推荐", "已复制", "好", "取消", "重置", "所有设置将恢复为默认值。"]
 
 EN = {
     "启用悬浮窗": "Enable Floating Window",
@@ -83,6 +84,9 @@ EN = {
     "键盘": "Keyboard", "键盘样式": "Keyboard Style", "悬浮": "Floating", "拼接": "Attached", "原生": "Native",
     "悬浮：键盘缩小，可以拖动和缩放。拼接：键盘缩小，接在小窗下方，跟着小窗移动。原生：系统大小，固定在屏幕底部。下次弹出键盘时生效。":
         "Floating: a smaller keyboard you can move and resize. Attached: a smaller keyboard joined to the bottom of the window, moving with it. Native: system size, fixed at the bottom of the screen. Takes effect the next time the keyboard appears.",
+    "重新启用": "Turn Back On",
+    "SpringBoard 连续三次启动后很快退出，插件已自动停用。重新启用后立即生效；再次出现时，请先停用最近安装的其他插件再试。":
+        "SpringBoard quit soon after starting three times in a row, so the tweak turned itself off. Turning it back on takes effect right away. If this happens again, disable other recently installed tweaks first.",
     "关于": "About",
     "只在 iOS 17.3.1 上测试过。": "Only tested on iOS 17.3.1.",
     "版本": "Version", "作者": "Author", "适用系统": "Supported System", "越狱环境": "Jailbreak",

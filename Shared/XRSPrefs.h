@@ -17,6 +17,7 @@
 #define kXRSKeyboardScale @"keyboardScale"  // 悬浮和拼接共用
 #define kXRSKeyboardX @"keyboardX"          // 悬浮键盘的位置，见 XRSPanelFrame
 #define kXRSKeyboardY @"keyboardY"
+#define kXRSBoot @"boot"                    // 连续崩溃保护的状态，见 XRSBootGuard
 #define kXRSLanguage @"prefsLanguage"       // 0 跟随系统，1 中文，2 英文
 
 static const CGFloat kXRSScaleMin = 0.36, kXRSScaleMax = 0.62, kXRSScaleDefault = 0.46;
@@ -32,6 +33,7 @@ typedef NS_ENUM(NSInteger, XRSKeyboardStyle) {
 @interface XRSPrefs : NSObject
 @property (class, nonatomic, readonly) XRSPrefs *shared;
 @property (nonatomic, readonly) BOOL enabled;
+@property (nonatomic, readonly) NSDictionary *bootState;
 @property (nonatomic, readonly) BOOL rememberScale;
 @property (nonatomic, readonly) CGFloat defaultScale;
 @property (nonatomic, readonly) CGFloat heightRatio;

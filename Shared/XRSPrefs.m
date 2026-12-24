@@ -46,6 +46,11 @@ static CFStringRef const kDomain = (__bridge CFStringRef)XRS_DOMAIN;
 }
 - (CGFloat)keyboardScale { return XRSClampScale([self numberForKey:kXRSKeyboardScale fallback:@(kXRSKeyboardScaleDefault)].doubleValue, kXRSKeyboardScaleMin, kXRSKeyboardScaleMax); }
 
+- (NSDictionary *)bootState {
+    id v = self.values[kXRSBoot];
+    return [v isKindOfClass:NSDictionary.class] ? v : nil;
+}
+
 - (NSDictionary *)scales {
     id v = self.values[kXRSScales];
     return [v isKindOfClass:NSDictionary.class] ? v : @{};

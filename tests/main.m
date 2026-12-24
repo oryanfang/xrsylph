@@ -1,3 +1,4 @@
+#import "XRSBootGuard.h"
 #import "XRSGeometry.h"
 #import "XRSPrefs.h"
 
@@ -66,6 +67,31 @@ int main(void) {
     CHECK(XRSContentHeightAboveKeyboard(480, 59, 586, 300) == 480);
     CHECK(XRSContentHeightAboveKeyboard(634, 59, 320, 300) == 300);
     CHECK(XRSContentHeightAboveKeyboard(280, 59, 320, 300) == 280);
+
+    // 连续崩溃保护
+    BOOL off = YES;
+    NSDictionary *boot = XRSBootStateStarting(nil, 1000, &off);
+    CHECK(!off);
+    boot = XRSBootStateStarting(XRSBootStateSettingWindowOpen(boot, YES), 1020, &off);
+    CHECK(!off && ![boot[@"windowOpen"] boolValue]);
+    NSDictionary *third = XRSBootStateStarting(XRSBootStateSettingWindowOpen(boot, YES), 1040, &off);
+    CHECK(off && XRSBootStateIsDisabled(third) && [third[@"disabledWithWindow"] boolValue]);
+    // 停用后一直保持，过多久、稳定运行都不会自己恢复
+    XRSBootStateStarting(XRSBootStateStable(third), 99999, &off);
+    CHECK(off);
+    // 稳定运行过就重新计数
+    XRSBootStateStarting(XRSBootStateStable(boot), 1040, &off);
+    CHECK(!off);
+    // 间隔太久的不算，系统时间被改过也不误判
+    XRSBootStateStarting(boot, 1020 + 301, &off);
+    CHECK(!off);
+    XRSBootStateStarting(boot, 10, &off);
+    CHECK(!off);
+    // 状态被改坏
+    XRSBootStateStarting((id)@"x", 5, &off);
+    CHECK(!off);
+    XRSBootStateStarting(@{@"starts": @5, @"disabledAt": @"y", @"windowOpen": @[]}, 5, &off);
+    CHECK(!off);
 
     // 键盘大小的偏好：没设过、越界、类型不对
     XRSPrefs *kp = [XRSPrefs new];

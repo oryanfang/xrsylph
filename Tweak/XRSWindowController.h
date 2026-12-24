@@ -16,6 +16,9 @@
 - (id)settingsForScene:(id)scene replacing:(id)settings;
 #if XRS_DEBUG
 - (void)logKeyboardState;
+- (void)goFullScreen;
+- (void)debugCheck:(NSString *)bundleID;      // 记录这个 App 是不是正常的全屏状态
+- (void)debugWindowLevel:(CGFloat)level;
 - (void)debugFocusMainApp:(BOOL)mainApp;
 - (void)debugKeepHeight:(BOOL)keep;
 - (void)debugKeyboardStyle:(NSString *)name;
