@@ -6,6 +6,7 @@
 #import "XRSDebug.h"
 #import "XRSPrefs.h"
 #import "XRSPrelaunch.h"
+#import "XRSPressRecognizer.h"
 #import "XRSPrivate.h"
 #import "XRSWindowController.h"
 
@@ -33,7 +34,8 @@
 @property (nonatomic, weak) id presentable;
 @property (nonatomic, weak) NCNotificationShortLookViewController *viewController;
 @property (nonatomic, copy) NSString *bundleID;
-@property (nonatomic, weak) UILongPressGestureRecognizer *pressGesture;
+@property (nonatomic, weak) XRSPressRecognizer *pressGesture;
+@property (nonatomic) BOOL expanding;       // 系统正在展开这条通知
 @property (nonatomic, strong) XRSBall *ball;
 @end
 
@@ -71,8 +73,11 @@
     if (sameView) return;
     // 横幅视图可能被系统重复使用，先去掉上次加的手势
     [self.pressGesture.view removeGestureRecognizer:self.pressGesture];
-    UILongPressGestureRecognizer *press = [[UILongPressGestureRecognizer alloc] initWithTarget:self action:@selector(press:)];
-    press.minimumPressDuration = 0.35;
+    XRSPressRecognizer *press = [XRSPressRecognizer new];
+    __weak XRSBannerController *weakSelf = self;
+    __weak NCNotificationShortLookViewController *weakVC = vc;
+    press.shouldBegin = ^BOOL { return [weakSelf owns:weakVC]; };
+    press.handler = ^(XRSPressPhase phase, CGPoint point) { [weakSelf press:phase at:point view:weakVC.viewIfLoaded]; };
     [vc.view addGestureRecognizer:press];
     self.pressGesture = press;
     XRSDebugLog(@"[banner] ready %@", bundleID);
@@ -91,40 +96,39 @@
     self.bundleID = nil;
 }
 
-// 这时打不开小窗的话，长按还给系统，不让用户按了没反应
+// 这条横幅的长按归插件。打不开小窗、或系统正在展开通知时都还给系统
 - (BOOL)owns:(id)viewController {
-    return viewController && viewController == self.viewController && ![XRSWindowController.shared blockReasonFor:self.bundleID];
+    return viewController && viewController == self.viewController && !self.expanding && ![XRSWindowController.shared blockReasonFor:self.bundleID];
 }
 
-- (void)press:(UILongPressGestureRecognizer *)press {
-    CGPoint point = [press locationInView:nil];
-    point = [press.view.window convertPoint:point toCoordinateSpace:UIScreen.mainScreen.coordinateSpace];
-    switch (press.state) {
-        case UIGestureRecognizerStateBegan: {
-            if (press.view != self.viewController.viewIfLoaded || [XRSWindowController.shared blockReasonFor:self.bundleID]) return;
-            CGSize screen = UIScreen.mainScreen.bounds.size;
+- (void)press:(XRSPressPhase)phase at:(CGPoint)point view:(UIView *)view {
+    switch (phase) {
+        case XRSPressBegan:
+            XRSDebugLog(@"[banner] ball %@", self.bundleID);
             self.ball = [[XRSBall alloc] initWithBundleID:self.bundleID windowScene:XRSWindowController.shared.windowScene
-                                                   bounds:(XRSBounds){screen, 67, 8} from:point];
+                                                   bounds:(XRSBounds){UIScreen.mainScreen.bounds.size, 67, 8} from:point];
             // 横幅只变透明、不移走：手势挂在它上面，移走后拖动会中断
             [self.destination _cancelReplaceAndDismissTimers];
-            press.view.alpha = 0;
+            view.alpha = 0;
             break;
-        }
-        case UIGestureRecognizerStateChanged:
+        case XRSPressMoved:
             [self.ball moveTo:point];
             break;
-        case UIGestureRecognizerStateEnded:
+        case XRSPressEnded:
             if (!self.ball) return;
             [self.ball moveTo:point];
             [self endDragAt:point dropped:self.ball.side != XRSDropNone];
             break;
-        case UIGestureRecognizerStateCancelled:
-        case UIGestureRecognizerStateFailed:
+        case XRSPressCancelled:
             if (self.ball) [self endDragAt:point dropped:NO];
             break;
-        default:
-            break;
     }
+}
+
+// 下拉展开和长按共用系统的一个判断。展开期间放行，不然下拉也会被挡住
+- (void)allowExpanding {
+    self.expanding = YES;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC), dispatch_get_main_queue(), ^{ self.expanding = NO; });
 }
 
 - (void)endDragAt:(CGPoint)point dropped:(BOOL)dropped {
@@ -175,6 +179,13 @@
 
 // 白名单 App 的横幅长按让给小球，下拉展开不受影响
 %hook NCNotificationShortLookViewController
+- (BOOL)presentLongLookAnimated:(BOOL)animated trigger:(NSInteger)trigger completion:(id)completion {
+    if ([XRSBannerController.shared owns:self]) {
+        XRSDebugLog(@"[banner] expanding trigger=%ld", (long)trigger);
+        [XRSBannerController.shared allowExpanding];
+    }
+    return %orig;
+}
 - (BOOL)clickPresentationInteractionManagerShouldAllowLongPressGesture:(id)manager {
     return [XRSBannerController.shared owns:self] ? NO : %orig;
 }
@@ -195,6 +206,7 @@ void XRSBannerInit(void) {
         @[@"NCNotificationShortLookViewController", @"notificationRequest"],
         @[@"NCNotificationShortLookViewController", @"clickPresentationInteractionManagerShouldAllowLongPressGesture:"],
         @[@"NCNotificationShortLookViewController", @"clickPresentationInteractionManager:shouldBeginInteractionWithTouchAtLocation:"],
+        @[@"NCNotificationShortLookViewController", @"presentLongLookAnimated:trigger:completion:"],
         @[@"NCNotificationRequest", @"sectionIdentifier"],
         @[@"NCNotificationRequest", @"userNotification"],
         @[@"UISNotificationResponseAction", @"initWithResponse:withHandler:"],
