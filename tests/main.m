@@ -109,20 +109,26 @@ int main(void) {
     // 偏好：空、越界、类型不对时都有可用的值
     XRSPrefs *p = [XRSPrefs new];
     [p setValuesForTesting:@{}];
-    CHECK(p.enabled && p.rememberScale);
+    CHECK(p.enabled && !p.dragResize);
     CHECK(p.defaultScale == kXRSScaleDefault && p.heightRatio == kXRSHeightDefault);
     CHECK([p scaleForBundleID:@"a"] == kXRSScaleDefault);
-    [p setValuesForTesting:@{kXRSEnabled: @NO, kXRSDefaultScale: @9, kXRSHeightRatio: @"x", kXRSScales: @{@"a": @0.5, @"b": @0.01, @"c": @"x"}}];
+    [p setValuesForTesting:@{kXRSEnabled: @NO, kXRSDefaultScale: @9, kXRSHeightRatio: @"x", kXRSCustomSize: @YES, kXRSDragResize: @YES, kXRSScales: @{@"a": @0.5, @"b": @0.01, @"c": @"x"}}];
     CHECK(!p.enabled);
     CHECK(p.defaultScale == kXRSScaleMax && p.heightRatio == kXRSHeightDefault);
     CHECK([p scaleForBundleID:@"a"] == 0.5);
     CHECK([p scaleForBundleID:@"b"] == kXRSScaleMin);
     CHECK([p scaleForBundleID:@"c"] == kXRSScaleMax);
     CHECK([[p scalesBySettingScale:0.4 forBundleID:@"d"] count] == 4);
-    // 关掉「记住大小」后，旧记录不再生效，也不再写新的
-    [p setValuesForTesting:@{kXRSRememberScale: @NO, kXRSScales: @{@"a": @0.5}}];
+    // 关掉拖角缩放后，旧记录不再生效，也不再写新的
+    [p setValuesForTesting:@{kXRSCustomSize: @YES, kXRSDragResize: @NO, kXRSScales: @{@"a": @0.5}}];
     CHECK([p scaleForBundleID:@"a"] == kXRSScaleDefault);
     CHECK([p scalesBySettingScale:0.4 forBundleID:@"a"] == nil);
+    // 没开自定义时只有固定档位，拖角、高度和滑块留下的数值都不生效
+    [p setValuesForTesting:@{kXRSDragResize: @YES, kXRSDefaultScale: @0.43, kXRSHeightRatio: @0.9, kXRSScales: @{@"a": @0.5}}];
+    CHECK(!p.dragResize && p.heightRatio == kXRSHeightDefault);
+    CHECK(p.defaultScale == 0.46 && [p scaleForBundleID:@"a"] == 0.46);
+    [p setValuesForTesting:@{kXRSCustomSize: @YES, kXRSDefaultScale: @0.43, kXRSHeightRatio: @0.9}];
+    CHECK(p.defaultScale == 0.43 && p.heightRatio == 0.9);
 
     printf("%d checks, %d failed\n", gTotal, gFailed);
     return gFailed ? 1 : 0;

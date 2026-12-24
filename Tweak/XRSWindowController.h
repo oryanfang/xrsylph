@@ -7,6 +7,8 @@
 @property (nonatomic, readonly) NSString *bundleID;     // 没有打开时为 nil
 
 - (void)openBundleID:(NSString *)bundleID;
+// 设置里的大小变了，正开着的小窗跟着变
+- (void)reloadScale;
 // 关闭小窗，App 回到后台
 - (void)close;
 // 系统要全屏打开小窗里的 App：只交还画面，前后台状态留给系统改，避免两边同时改

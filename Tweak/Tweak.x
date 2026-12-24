@@ -167,13 +167,14 @@ static void XRSStart(void) {
     BOOL disabled = NO;
     XRSWritePref(kXRSBoot, XRSBootStateStarting(XRSPrefs.shared.bootState, NSDate.date.timeIntervalSince1970, &disabled), NO);
     [XRSPrefs.shared reload];
-    // 设置改动：大小和形状从下次打开小窗起生效；关掉总开关时，正开着的小窗立即关闭。
+    // 设置改动：大小立即生效，高度从下次打开小窗起生效；关掉总开关时，正开着的小窗立即关闭。
     // 自动停用后也要监听，设置页点「重新启用」时不用注销
     static int prefsToken;
     notify_register_dispatch(XRS_PREFS_CHANGED, &prefsToken, dispatch_get_main_queue(), ^(int t) {
         [XRSPrefs.shared reload];
         if (!XRSBootStateIsDisabled(XRSPrefs.shared.bootState)) XRSStart();
         if (!XRSPrefs.shared.enabled) [XRSWindowController.shared close];
+        else [XRSWindowController.shared reloadScale];
     });
     if (disabled) {
         XRSDebugLog(@"xrsylph disabled after repeated crashes");

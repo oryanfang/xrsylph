@@ -31,10 +31,25 @@ static CFStringRef const kDomain = (__bridge CFStringRef)XRS_DOMAIN;
 }
 
 - (BOOL)enabled { return [self numberForKey:kXRSEnabled fallback:@YES].boolValue; }
-- (BOOL)rememberScale { return [self numberForKey:kXRSRememberScale fallback:@YES].boolValue; }
+- (BOOL)customSize { return [self numberForKey:kXRSCustomSize fallback:@NO].boolValue; }
+- (BOOL)dragResize { return self.customSize && [self numberForKey:kXRSDragResize fallback:@NO].boolValue; }
 - (NSInteger)language { return [self numberForKey:kXRSLanguage fallback:@0].integerValue; }
-- (CGFloat)defaultScale { return XRSClampScale([self numberForKey:kXRSDefaultScale fallback:@(kXRSScaleDefault)].doubleValue, kXRSScaleMin, kXRSScaleMax); }
-- (CGFloat)heightRatio { return XRSClampScale([self numberForKey:kXRSHeightRatio fallback:@(kXRSHeightDefault)].doubleValue, kXRSHeightMin, kXRSHeightMax); }
+// 固定档位，和 Prefs/make_plists.py 保持一致
+static const CGFloat kXRSPresets[] = {0.30, 0.36, 0.46, 0.56};
+
+- (CGFloat)defaultScale {
+    CGFloat v = XRSClampScale([self numberForKey:kXRSDefaultScale fallback:@(kXRSScaleDefault)].doubleValue, kXRSScaleMin, kXRSScaleMax);
+    if (self.customSize) return v;
+    // 关掉自定义后，之前拉出来的数值归到最近的档位
+    CGFloat best = kXRSPresets[0];
+    for (size_t i = 1; i < sizeof(kXRSPresets) / sizeof(kXRSPresets[0]); i++) if (fabs(kXRSPresets[i] - v) < fabs(best - v)) best = kXRSPresets[i];
+    return best;
+}
+
+- (CGFloat)heightRatio {
+    if (!self.customSize) return kXRSHeightDefault;
+    return XRSClampScale([self numberForKey:kXRSHeightRatio fallback:@(kXRSHeightDefault)].doubleValue, kXRSHeightMin, kXRSHeightMax);
+}
 
 - (XRSKeyboardStyle)keyboardStyle {
     NSInteger v = [self numberForKey:kXRSKeyboardStyle fallback:@(XRSKeyboardFloating)].integerValue;
@@ -57,12 +72,12 @@ static CFStringRef const kDomain = (__bridge CFStringRef)XRS_DOMAIN;
 }
 
 - (CGFloat)scaleForBundleID:(NSString *)bundleID {
-    id v = self.rememberScale && bundleID ? self.scales[bundleID] : nil;
+    id v = self.dragResize && bundleID ? self.scales[bundleID] : nil;
     return [v isKindOfClass:NSNumber.class] ? XRSClampScale([v doubleValue], kXRSScaleMin, kXRSScaleMax) : self.defaultScale;
 }
 
 - (NSDictionary *)scalesBySettingScale:(CGFloat)scale forBundleID:(NSString *)bundleID {
-    if (!self.rememberScale || !bundleID) return nil;
+    if (!self.dragResize || !bundleID) return nil;
     NSMutableDictionary *d = [self.scales mutableCopy];
     d[bundleID] = @(XRSClampScale(scale, kXRSScaleMin, kXRSScaleMax));
     return d;

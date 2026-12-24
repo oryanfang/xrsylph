@@ -9,6 +9,10 @@ extern NSString *const XRSLiveValueNotification;
 @interface XRSSliderCell : PSTableCell
 @end
 
+// 几个固定档位，和同一个键的滑块互相跟随。数值不在档位上时都不选中
+@interface XRSPresetCell : PSTableCell
+@end
+
 // 首页的示意图：按当前大小和高度画出小窗占屏幕多少
 @interface XRSPreviewCell : PSTableCell
 @end

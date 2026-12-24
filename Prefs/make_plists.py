@@ -26,8 +26,17 @@ def switch(label, key, default):
 def slider(label, key, default, lo, hi):
     return pref({"cell": "PSStaticTextCell", "cellClass": "XRSSliderCell", "label": label, "min": lo, "max": hi, "height": 52}, key, default)
 
+# 几档固定数值，和同一个键的滑块联动
+def presets(key, values, titles, default):
+    return pref({"cell": "PSStaticTextCell", "cellClass": "XRSPresetCell", "validValues": values, "validTitles": titles, "height": 52}, key, default)
+
 def choice(label, key, values, titles, default):
     return pref({"cell": "PSLinkListCell", "detail": "PSListItemsController", "label": label, "validValues": values, "validTitles": titles}, key, default)
+
+# 某个开关打开后才显示
+def requires(key, item):
+    item["xrsRequires"] = key
+    return item
 
 def value(label, text):
     return {"cell": "PSTitleValueCell", "label": label, "get": "xrsStaticValue:", "xrsValue": text}
@@ -42,15 +51,25 @@ PAGES = {
         {"cell": "PSStaticTextCell", "cellClass": "XRSPreviewCell", "height": 236},
         group(),
         switch("启用悬浮窗", "enabled", True),
-        group("小窗", "下次打开小窗时生效。调整默认大小后，各应用单独记住的大小会清除。"),
-        slider("默认大小", "defaultScale", 0.46, 0.36, 0.62),
-        slider("高度", "heightRatio", 0.68, 0.5, 0.9),
-        group(None, "拖动小窗底部的角可以缩放。打开后，每个应用分别保留上次的大小，不使用默认大小。"),
-        switch("记住每个应用的大小", "rememberScale", True),
+        group("小窗大小"),
+        presets("defaultScale", [0.30, 0.36, 0.46, 0.56], ["迷你", "小", "中", "大"], 0.36),
         group("键盘", "悬浮：键盘缩小，可以拖动和缩放。拼接：键盘缩小，接在小窗下方，跟着小窗移动。原生：系统大小，固定在屏幕底部。下次弹出键盘时生效。"),
         choice("键盘样式", "keyboardStyle", [0, 1, 2], ["悬浮", "拼接", "原生"], 0),
         group(),
+        {"cell": "PSLinkCell", "label": "高级", "detail": "XRSSubListController", "plistName": "Advanced"},
         {"cell": "PSLinkCell", "label": "关于", "detail": "XRSSubListController", "plistName": "About"},
+    ]),
+    # 自定义大小和拖角缩放有意放得深，首页不提：保留功能，但不引导使用
+    "Advanced": ("高级", [
+        group(),
+        switch("自定义大小", "customSize", False),
+        requires("customSize", group()),
+        requires("customSize", {"cell": "PSStaticTextCell", "cellClass": "XRSPreviewCell", "height": 236}),
+        requires("customSize", group(None, "高度在下次打开小窗时生效。")),
+        requires("customSize", slider("大小", "defaultScale", 0.36, 0.30, 0.62)),
+        requires("customSize", slider("高度", "heightRatio", 0.68, 0.5, 0.9)),
+        requires("customSize", group(None, "每个应用分别记住大小，下次打开小窗时生效。")),
+        requires("customSize", switch("拖角缩放", "dragResize", False)),
     ]),
     "About": ("关于", [
         group(None, "只在 iOS 17.3.1 上测试过。"),
@@ -73,20 +92,20 @@ CODE_STRINGS = ["重新启用", "SpringBoard 连续三次启动后很快退出�
 
 EN = {
     "启用悬浮窗": "Enable Floating Window",
-    "小窗": "Window",
-    "下次打开小窗时生效。调整默认大小后，各应用单独记住的大小会清除。":
-        "Takes effect the next time a window opens. Changing the default size clears the size remembered for each app.",
-    "默认大小": "Default Size",
+    "小窗大小": "Window Size", "自定义大小": "Custom Size",
+    "迷你": "Mini", "小": "Small", "中": "Medium", "大": "Large",
+    "大小": "Size",
     "高度": "Height",
-    "拖动小窗底部的角可以缩放。打开后，每个应用分别保留上次的大小，不使用默认大小。":
-        "Drag a bottom corner of the window to resize it. When this is on, each app keeps its last size instead of using the default.",
-    "记住每个应用的大小": "Remember Size for Each App",
+    "拖角缩放": "Resize by Dragging Corners",
     "键盘": "Keyboard", "键盘样式": "Keyboard Style", "悬浮": "Floating", "拼接": "Attached", "原生": "Native",
     "悬浮：键盘缩小，可以拖动和缩放。拼接：键盘缩小，接在小窗下方，跟着小窗移动。原生：系统大小，固定在屏幕底部。下次弹出键盘时生效。":
         "Floating: a smaller keyboard you can move and resize. Attached: a smaller keyboard joined to the bottom of the window, moving with it. Native: system size, fixed at the bottom of the screen. Takes effect the next time the keyboard appears.",
     "重新启用": "Turn Back On",
     "SpringBoard 连续三次启动后很快退出，插件已自动停用。重新启用后立即生效；再次出现时，请先停用最近安装的其他插件再试。":
         "SpringBoard quit soon after starting three times in a row, so the tweak turned itself off. Turning it back on takes effect right away. If this happens again, disable other recently installed tweaks first.",
+    "高级": "Advanced",
+    "高度在下次打开小窗时生效。": "Height takes effect the next time a window opens.",
+    "每个应用分别记住大小，下次打开小窗时生效。": "Each app remembers its own size. Takes effect the next time a window opens.",
     "关于": "About",
     "只在 iOS 17.3.1 上测试过。": "Only tested on iOS 17.3.1.",
     "版本": "Version", "作者": "Author", "适用系统": "Supported System", "越狱环境": "Jailbreak",

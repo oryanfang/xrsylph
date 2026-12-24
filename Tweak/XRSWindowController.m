@@ -84,6 +84,7 @@ static const int kXRSSceneTries = 30;           // 每次 0.1 秒，等 App 后�
     UIView *_clip;              // 显示区域，裁掉 App 顶部给灵动岛留的空白
     UIView *_content;           // 缩放加在这一层：系统更新画面时会重置 presentationView 自己的 transform 和 frame
     UIView *_card, *_grabArea, *_grabber, *_leftHandle, *_rightHandle;
+    NSUInteger _controlsShown;          // 每次点把手加一，让上一次的自动隐藏失效
     UIVisualEffectView *_controls;      // 全屏和关闭，点把手才出现
     BOOL _movedForKeyboard;
     CGRect _frameBeforeKeyboard;
@@ -137,12 +138,13 @@ static const int kXRSSceneTries = 30;           // 每次 0.1 秒，等 App 后�
 #pragma mark - 打开
 
 - (void)openBundleID:(NSString *)bundleID {
-    if (_bundleID) [self close];
+    if ([_bundleID isEqualToString:bundleID]) return;       // 已经开着
     NSString *reason = [self blockReasonFor:bundleID];
     if (reason) {
         XRSDebugLog(@"[window] open %@ refused: %@", bundleID, reason);
         return;
     }
+    if (_bundleID) [self close];        // 确定能打开新的，才关掉旧的
     _bundleID = [bundleID copy];
     NSUInteger generation = ++_generation;
     _launching = YES;
@@ -405,8 +407,10 @@ static void XRSDumpViews(UIView *v, int depth, NSMutableString *out) {
     [_grabArea addSubview:_grabber];
     [_card addSubview:_grabArea];
     [self buildControls];
-    _leftHandle = [self addHandle];
-    _rightHandle = [self addHandle];
+    if (XRSPrefs.shared.dragResize) {
+        _leftHandle = [self addHandle];
+        _rightHandle = [self addHandle];
+    }
 
     CGSize size = [self cardSize];
     _card.frame = CGRectMake(_fullSize.width - size.width - kXRSEdge, kXRSTop, size.width, size.height);
@@ -424,16 +428,22 @@ static void XRSDumpViews(UIView *v, int depth, NSMutableString *out) {
     return v;
 }
 
+static BOOL XRSUsesChinese(void) {
+    NSInteger language = XRSPrefs.shared.language;
+    return language ? language == 1 : [NSLocale.preferredLanguages.firstObject hasPrefix:@"zh"];
+}
+
 - (void)buildControls {
     _controls = [[UIVisualEffectView alloc] initWithEffect:[UIBlurEffect effectWithStyle:UIBlurEffectStyleSystemThickMaterial]];
     _controls.layer.cornerRadius = 17;
     _controls.clipsToBounds = YES;
     _controls.hidden = YES;
-    NSArray *items = @[@[@"arrow.up.left.and.arrow.down.right", NSStringFromSelector(@selector(goFullScreen))], @[@"xmark", NSStringFromSelector(@selector(close))]];
+    NSArray *items = @[@[@"arrow.up.left.and.arrow.down.right", NSStringFromSelector(@selector(goFullScreen)), @"全屏", @"Full Screen"], @[@"xmark", NSStringFromSelector(@selector(close)), @"关闭", @"Close"]];
     for (NSUInteger i = 0; i < items.count; i++) {
         UIButton *b = [UIButton buttonWithType:UIButtonTypeSystem];
         [b setImage:[UIImage systemImageNamed:items[i][0] withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:14 weight:UIImageSymbolWeightSemibold]] forState:UIControlStateNormal];
         b.tintColor = UIColor.labelColor;
+        b.accessibilityLabel = XRSUsesChinese() ? items[i][2] : items[i][3];
         b.frame = CGRectMake(i * 48, 0, 48, 34);
         [b addTarget:self action:NSSelectorFromString(items[i][1]) forControlEvents:UIControlEventTouchUpInside];
         [_controls.contentView addSubview:b];
@@ -443,9 +453,11 @@ static void XRSDumpViews(UIView *v, int depth, NSMutableString *out) {
 
 - (void)toggleControls {
     _controls.hidden = !_controls.hidden;
+    NSUInteger shown = ++_controlsShown;
     if (_controls.hidden) return;
-    UIView *controls = _controls;
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 3 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{ controls.hidden = YES; });
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 3 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
+        if (shown == self->_controlsShown) self->_controls.hidden = YES;
+    });
 }
 
 // 走系统正常的打开流程，会经过交还画面的拦截
@@ -506,6 +518,14 @@ static BOOL XRSPanEnded(UIPanGestureRecognizer *pan) {
         [XRSPrefs.shared reload];
     }
     [self moveCardTo:XRSSettledFrame(_card.frame, [self bounds])];      // 只改了大小，键盘收起后仍回原处
+}
+
+- (void)reloadScale {
+    CGFloat scale = [XRSPrefs.shared scaleForBundleID:_bundleID];
+    if (!_card || scale == _scale) return;
+    _scale = scale;
+    if ([self typing]) [self avoidKeyboard];
+    else [self moveCardTo:[self homeFrame]];
 }
 
 - (void)drag:(UIPanGestureRecognizer *)pan {

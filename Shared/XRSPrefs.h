@@ -11,7 +11,8 @@
 #define kXRSEnabled @"enabled"
 #define kXRSDefaultScale @"defaultScale"
 #define kXRSHeightRatio @"heightRatio"
-#define kXRSRememberScale @"rememberScale"
+#define kXRSCustomSize @"customSize"        // 关闭时只能用固定档位，滑块、高度和拖角缩放都不生效
+#define kXRSDragResize @"dragResize"        // 拖角缩放，打开后每个应用分别记住大小
 #define kXRSScales @"scales"                // { 包名: 大小 }，拖角缩放后记下的
 #define kXRSKeyboardStyle @"keyboardStyle"  // XRSKeyboardStyle
 #define kXRSKeyboardScale @"keyboardScale"  // 悬浮和拼接共用
@@ -20,7 +21,7 @@
 #define kXRSBoot @"boot"                    // 连续崩溃保护的状态，见 XRSBootGuard
 #define kXRSLanguage @"prefsLanguage"       // 0 跟随系统，1 中文，2 英文
 
-static const CGFloat kXRSScaleMin = 0.36, kXRSScaleMax = 0.62, kXRSScaleDefault = 0.46;
+static const CGFloat kXRSScaleMin = 0.30, kXRSScaleMax = 0.62, kXRSScaleDefault = 0.36;
 static const CGFloat kXRSHeightMin = 0.5, kXRSHeightMax = 0.9, kXRSHeightDefault = 0.68;
 static const CGFloat kXRSKeyboardScaleMin = 0.55, kXRSKeyboardScaleMax = 0.95, kXRSKeyboardScaleDefault = 0.7;
 
@@ -34,7 +35,8 @@ typedef NS_ENUM(NSInteger, XRSKeyboardStyle) {
 @property (class, nonatomic, readonly) XRSPrefs *shared;
 @property (nonatomic, readonly) BOOL enabled;
 @property (nonatomic, readonly) NSDictionary *bootState;
-@property (nonatomic, readonly) BOOL rememberScale;
+@property (nonatomic, readonly) BOOL customSize;
+@property (nonatomic, readonly) BOOL dragResize;
 @property (nonatomic, readonly) CGFloat defaultScale;
 @property (nonatomic, readonly) CGFloat heightRatio;
 @property (nonatomic, readonly) NSInteger language;
@@ -42,9 +44,9 @@ typedef NS_ENUM(NSInteger, XRSKeyboardStyle) {
 @property (nonatomic, readonly) CGFloat keyboardScale;
 @property (nonatomic, readonly) CGPoint keyboardPlace;
 - (void)reload;
-// 记住过的大小优先，没有就用默认大小
+// 打开拖角缩放时，记住过的大小优先；否则都用设置里的大小
 - (CGFloat)scaleForBundleID:(NSString *)bundleID;
-// 返回记下新大小之后的 scales；没开「记住大小」时返回 nil
+// 返回记下新大小之后的 scales；没开拖角缩放时返回 nil
 - (NSDictionary *)scalesBySettingScale:(CGFloat)scale forBundleID:(NSString *)bundleID;
 - (void)setValuesForTesting:(NSDictionary *)values;
 @end

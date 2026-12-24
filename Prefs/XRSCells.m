@@ -26,6 +26,7 @@ static CGFloat XRSCurrentValue(NSString *key) {
         [_slider addTarget:self action:@selector(changed) forControlEvents:UIControlEventValueChanged];
         [_slider addTarget:self action:@selector(commit) forControlEvents:UIControlEventTouchUpInside | UIControlEventTouchUpOutside | UIControlEventTouchCancel];
         for (UIView *v in @[_name, _value, _slider]) [self.contentView addSubview:v];
+        [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(liveValue:) name:XRSLiveValueNotification object:nil];
     }
     return self;
 }
@@ -39,6 +40,14 @@ static CGFloat XRSCurrentValue(NSString *key) {
     _slider.maximumValue = [[specifier propertyForKey:@"max"] floatValue];
     _slider.value = XRSCurrentValue([specifier propertyForKey:@"key"]);
     _slider.accessibilityLabel = specifier.name;
+    [self showValue];
+}
+
+// 点了档位时，滑块跟过去
+- (void)liveValue:(NSNotification *)note {
+    NSNumber *v = note.object[[self.specifier propertyForKey:@"key"]];
+    if (!v || _slider.isTracking) return;
+    [_slider setValue:v.floatValue animated:YES];
     [self showValue];
 }
 
@@ -64,7 +73,6 @@ static CGFloat XRSCurrentValue(NSString *key) {
 // 松手才写入，拖动过程不反复写盘
 - (void)commit {
     NSString *key = [self.specifier propertyForKey:@"key"];
-    if ([key isEqualToString:kXRSDefaultScale]) XRSWritePref(kXRSScales, nil, NO);
     XRSWritePref(key, @([self rounded]), YES);
     [XRSPrefs.shared reload];
 }
@@ -77,6 +85,57 @@ static CGFloat XRSCurrentValue(NSString *key) {
     _value.frame = CGRectMake(CGRectGetMaxX(b) - valueWidth, 0, valueWidth, b.size.height);
     CGFloat x = CGRectGetMaxX(_name.frame) + 12;
     _slider.frame = CGRectMake(x, 0, CGRectGetMinX(_value.frame) - 8 - x, b.size.height);
+}
+@end
+
+@implementation XRSPresetCell {
+    UISegmentedControl *_segments;
+}
+
+- (instancetype)initWithStyle:(UITableViewCellStyle)style reuseIdentifier:(NSString *)identifier specifier:(PSSpecifier *)specifier {
+    if ((self = [super initWithStyle:style reuseIdentifier:identifier specifier:specifier])) {
+        self.selectionStyle = UITableViewCellSelectionStyleNone;
+        _segments = [UISegmentedControl new];
+        [_segments addTarget:self action:@selector(changed) forControlEvents:UIControlEventValueChanged];
+        [self.contentView addSubview:_segments];
+        [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(liveValue:) name:XRSLiveValueNotification object:nil];
+    }
+    return self;
+}
+
+- (NSArray<NSNumber *> *)values { return [self.specifier propertyForKey:@"validValues"]; }
+
+- (void)refreshCellContentsWithSpecifier:(PSSpecifier *)specifier {
+    [super refreshCellContentsWithSpecifier:specifier];
+    self.textLabel.hidden = YES;
+    [_segments removeAllSegments];
+    NSArray<NSString *> *titles = [specifier propertyForKey:@"validTitles"];
+    for (NSUInteger i = 0; i < titles.count; i++) [_segments insertSegmentWithTitle:XRSL(titles[i]) atIndex:i animated:NO];
+    [self highlightPreset:XRSCurrentValue([specifier propertyForKey:@"key"])];
+}
+
+- (void)highlightPreset:(double)value {
+    NSUInteger i = [self.values indexOfObjectPassingTest:^BOOL(NSNumber *v, NSUInteger idx, BOOL *stop) { return fabs(v.doubleValue - value) < 0.005; }];
+    _segments.selectedSegmentIndex = i == NSNotFound ? UISegmentedControlNoSegment : (NSInteger)i;
+}
+
+- (void)changed {
+    NSString *key = [self.specifier propertyForKey:@"key"];
+    NSNumber *v = self.values[_segments.selectedSegmentIndex];
+    [NSNotificationCenter.defaultCenter postNotificationName:XRSLiveValueNotification object:@{key: v}];
+    XRSWritePref(key, v, YES);
+    [XRSPrefs.shared reload];
+}
+
+- (void)liveValue:(NSNotification *)note {
+    NSNumber *v = note.object[[self.specifier propertyForKey:@"key"]];
+    if (v) [self highlightPreset:v.doubleValue];
+}
+
+- (void)layoutSubviews {
+    [super layoutSubviews];
+    CGRect b = self.contentView.bounds;
+    _segments.frame = CGRectMake(16, (b.size.height - 32) / 2, b.size.width - 32, 32);
 }
 @end
 

@@ -18,8 +18,13 @@
     if (_specifiers) return _specifiers;
     [XRSPrefs.shared reload];
     NSMutableArray *list = [[self loadSpecifiersFromPlistName:[self plistName] target:self] mutableCopy];
-    for (PSSpecifier *s in list) {
-        s.name = XRSL(s.name);
+    for (PSSpecifier *s in [list copy]) {
+        NSString *requires = [s propertyForKey:@"xrsRequires"];
+        if ([requires isEqualToString:kXRSCustomSize] && !XRSPrefs.shared.customSize) {
+            [list removeObject:s];
+            continue;
+        }
+        if (s.name) s.name = XRSL(s.name);
         NSString *footer = [s propertyForKey:@"footerText"];
         if (footer) [s setProperty:XRSL(footer) forKey:@"footerText"];
         if (!s.titleDictionary.count) continue;
@@ -37,8 +42,9 @@
 - (void)setPreferenceValue:(id)value specifier:(PSSpecifier *)specifier {
     [super setPreferenceValue:value specifier:specifier];
     [XRSPrefs.shared reload];
-    if (![[specifier propertyForKey:@"key"] isEqualToString:kXRSLanguage]) return;
-    // 换语言后，已经打开的每一页都要重排
+    NSString *key = [specifier propertyForKey:@"key"];
+    if (![key isEqualToString:kXRSLanguage] && ![key isEqualToString:kXRSCustomSize]) return;
+    // 语言影响每一页的文字，自定义大小影响首页的示意图和档位，已经打开的页都要重排
     for (UIViewController *vc in self.navigationController.viewControllers)
         if ([vc isKindOfClass:XRSSubListController.class]) [(XRSSubListController *)vc reloadSpecifiers];
 }
@@ -48,8 +54,8 @@
     uname(&u);
     XRSPrefs *p = XRSPrefs.shared;
     NSString *version = [[NSBundle bundleForClass:self.class] objectForInfoDictionaryKey:@"CFBundleShortVersionString"];
-    UIPasteboard.generalPasteboard.string = [NSString stringWithFormat:@"xrsylph %@\niOS %@\n%s\nenabled=%d scale=%.2f height=%.2f remember=%d keyboard=%ld/%.2f crashOff=%d",
-        version, UIDevice.currentDevice.systemVersion, u.machine, p.enabled, p.defaultScale, p.heightRatio, p.rememberScale, (long)p.keyboardStyle, p.keyboardScale, XRSBootStateIsDisabled(p.bootState)];
+    UIPasteboard.generalPasteboard.string = [NSString stringWithFormat:@"xrsylph %@\niOS %@\n%s\nenabled=%d scale=%.2f height=%.2f custom=%d drag=%d keyboard=%ld/%.2f crashOff=%d",
+        version, UIDevice.currentDevice.systemVersion, u.machine, p.enabled, p.defaultScale, p.heightRatio, p.customSize, p.dragResize, (long)p.keyboardStyle, p.keyboardScale, XRSBootStateIsDisabled(p.bootState)];
     UIAlertController *a = [UIAlertController alertControllerWithTitle:XRSL(@"已复制") message:nil preferredStyle:UIAlertControllerStyleAlert];
     [a addAction:[UIAlertAction actionWithTitle:XRSL(@"好") style:UIAlertActionStyleDefault handler:nil]];
     [self presentViewController:a animated:YES completion:nil];
