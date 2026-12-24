@@ -4,6 +4,14 @@
 "允许的应用" = "Allowed Apps";
 "收到通知时先在后台启动应用，小窗打开更快。通知横幅消失后仍未打开小窗时，结束由此启动的应用。耗电量会增加。" = "Launches the app in the background when a notification arrives so the window opens faster. If no window is opened before the banner disappears, the app launched this way is closed. Uses more battery.";
 "提前启动应用" = "Launch Apps Early";
+"手势" = "Gestures";
+"移动和关闭" = "Move and Close";
+"全屏" = "Full Screen";
+"双击标题栏关闭" = "Double-Tap Title Bar to Close";
+"拉动边缘" = "Pull an Edge";
+"按住标题栏" = "Hold the Title Bar";
+"按住小窗拖动可以移动位置，标题栏可以直接拖动。推出屏幕左侧或右侧，或用力向外甩，关闭小窗。底部输入栏不能用来拖动。" = "Touch and hold the window, then drag to move it. The title bar can be dragged right away. Push the window off the left or right side of the screen, or flick it outward, to close it. The input bar at the bottom cannot be used for dragging.";
+"拉动边缘：从小窗外侧按住靠屏幕中间的一边或下边，向外拉。按住标题栏：按住不动，小窗逐渐变大。振动后松手进入全屏，提前松手恢复原状。" = "Pull an edge: touch just outside the window, on the side facing the middle of the screen or below it, and pull outward. Hold the title bar: keep your finger still and the window grows. Release after the vibration to go full screen, or earlier to return to the original size.";
 "启用悬浮窗" = "Enable Floating Window";
 "小窗大小" = "Window Size";
 "自定义大小" = "Custom Size";

@@ -34,7 +34,10 @@ static CFStringRef const kDomain = (__bridge CFStringRef)XRS_DOMAIN;
 - (BOOL)customSize { return [self numberForKey:kXRSCustomSize fallback:@NO].boolValue; }
 - (BOOL)dragResize { return self.customSize && [self numberForKey:kXRSDragResize fallback:@NO].boolValue; }
 - (BOOL)bannerBall { return self.enabled && [self numberForKey:kXRSBannerBall fallback:@NO].boolValue; }
-- (BOOL)prelaunch { return [self numberForKey:kXRSPrelaunch fallback:@NO].boolValue; }
+- (BOOL)prelaunch { return [self numberForKey:kXRSPrelaunch fallback:@YES].boolValue; }
+- (BOOL)pullFull { return [self numberForKey:kXRSPullFull fallback:@YES].boolValue; }
+- (BOOL)holdFull { return [self numberForKey:kXRSHoldFull fallback:@YES].boolValue; }
+- (BOOL)doubleTapClose { return [self numberForKey:kXRSDoubleTapClose fallback:@YES].boolValue; }
 - (NSArray *)apps {
     id v = self.values[kXRSApps];
     return [v isKindOfClass:NSArray.class] ? v : @[];

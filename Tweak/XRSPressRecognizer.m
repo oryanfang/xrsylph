@@ -2,7 +2,7 @@
 #import "XRSDebug.h"
 #import <UIKit/UIGestureRecognizerSubclass.h>
 
-static const double kXRSPressSeconds = 0.35;
+static const double kXRSPressSeconds = 0.25;
 static const CGFloat kXRSPressSlop = 10;        // 计时期间手指移动超过这么多就不算长按，留给下拉和上滑
 
 @implementation XRSPressRecognizer {

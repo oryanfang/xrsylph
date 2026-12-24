@@ -126,7 +126,7 @@ static void XRSOpenFromCard(XRSDragCard *card, NSString *bundleID, id response) 
 // 按住时横幅先轻轻压下去，长按成立后卡片从这个大小浮起来。稍等一下再开始，轻点和下拉时看不到
 - (void)touching:(BOOL)down view:(UIView *)view owned:(BOOL)owned {
     if (down && !owned) return;
-    [UIView animateWithDuration:down ? 0.25 : 0.2 delay:down ? 0.1 : 0 options:UIViewAnimationOptionAllowUserInteraction | UIViewAnimationOptionBeginFromCurrentState | UIViewAnimationOptionCurveEaseOut animations:^{
+    [UIView animateWithDuration:0.2 delay:down ? 0.05 : 0 options:UIViewAnimationOptionAllowUserInteraction | UIViewAnimationOptionBeginFromCurrentState | UIViewAnimationOptionCurveEaseOut animations:^{
         view.transform = down ? CGAffineTransformMakeScale(kXRSCardPressed, kXRSCardPressed) : CGAffineTransformIdentity;
     } completion:nil];
 }
@@ -154,7 +154,7 @@ static void XRSOpenFromCard(XRSDragCard *card, NSString *bundleID, id response) 
         case XRSPressEnded:
             if (!self.card) return;
             [self.card moveTo:point];
-            [self endDragDropped:self.card.side != XRSDropNone];
+            [self endDragDropped:[self.card sideOnRelease] != XRSDropNone];
             break;
         case XRSPressCancelled:
             if (self.card) [self endDragDropped:NO];

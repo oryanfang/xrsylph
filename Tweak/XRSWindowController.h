@@ -20,6 +20,8 @@
 - (UIWindowScene *)windowScene;
 // 关闭小窗，App 回到后台
 - (void)close;
+// 同上，带收走的动画，用户自己关闭时用
+- (void)closeSliding;
 // 系统要全屏打开小窗里的 App：只交还画面，前后台状态留给系统改，避免两边同时改
 - (void)handOffToSystem;
 - (BOOL)hostsScene:(id)scene;
@@ -33,6 +35,8 @@
 - (void)debugCheck:(NSString *)bundleID;      // 记录这个 App 是不是正常的全屏状态
 - (void)debugWindowLevel:(CGFloat)level;
 - (void)debugFocusMainApp:(BOOL)mainApp;
+- (void)debugZones;
+- (void)debugGrab:(NSString *)kind amount:(CGFloat)amount;
 - (void)debugKeepHeight:(BOOL)keep;
 - (void)debugKeyboardStyle:(NSString *)name;
 #endif

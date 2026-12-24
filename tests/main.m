@@ -106,14 +106,46 @@ int main(void) {
     [kp setValuesForTesting:@{kXRSKeyboardScale: @"a"}];
     CHECK(kp.keyboardScale == kXRSKeyboardScaleDefault);
 
+    // 往屏幕外推：靠边时不算，推出四成多或用力往外甩才关，往里甩不关
+    CGRect rest = CGRectMake(267, 300, 155, 228);
+    CHECK(XRSPushedOut(rest, b) == 0 && !XRSPushCloses(rest, 3000, b));
+    CHECK(XRSPushedOut(CGRectOffset(rest, 30, 0), b) == 0);
+    CHECK(!XRSPushCloses(CGRectOffset(rest, 60, 0), 0, b) && XRSPushCloses(CGRectOffset(rest, 76, 0), 0, b));
+    CHECK(!XRSPushCloses(CGRectOffset(rest, 20, 0), 1200, b) && XRSPushCloses(CGRectOffset(rest, 20, 0), 1800, b));
+    CHECK(!XRSPushCloses(CGRectOffset(rest, 20, 0), -1800, b) && !XRSPushCloses(CGRectOffset(rest, 10, 0), 1800, b));
+    CHECK(XRSPushCloses(CGRectMake(-68, 300, 155, 228), 0, b) && XRSPushCloses(CGRectMake(-12, 300, 155, 228), -1800, b));
+
+    // 放大：上边和靠着的一边不动，下面放不下就往上移
+    CGRect high = CGRectMake(267, 67, 155, 236), low2 = CGRectMake(8, 680, 155, 236);
+    CGPoint same = XRSGrownCenter(high, 0, b), grown = XRSGrownCenter(high, 0.3, b), lowGrown = XRSGrownCenter(low2, 0.3, b);
+    CGFloat big = XRSGrownScale(high, 0.3, b);
+    CHECK(fabs(same.x - 344.5) < 0.01 && fabs(same.y - 185) < 0.01 && XRSGrownScale(high, 0, b) == 1);
+    CHECK(fabs(grown.x + 155 * big / 2 - 422) < 0.01 && fabs(grown.y - 236 * big / 2 - 67) < 0.01);
+    CHECK(fabs(lowGrown.x - 155 * big / 2 - 8) < 0.01 && lowGrown.y + 236 * big / 2 <= b.screen.height - b.edge + 0.01);
+    // 拉边：边跟着手指；往里推不变
+    CGFloat pull = XRSGrowForPull(high, 60, NO, b), down = XRSGrowForPull(high, 60, YES, b);
+    CHECK(fabs(155 * XRSGrownScale(high, pull, b) - 215) < 0.01 && fabs(236 * XRSGrownScale(high, down, b) - 296) < 0.01);
+    CHECK(XRSGrowForPull(high, -30, NO, b) == 0);
+    CHECK(XRSGrowForHold(0) == 0 && XRSGrowForHold(0.25) < kXRSGrowFull && XRSGrowForHold(0.4) > kXRSGrowFull);
+
     // 从横幅拖出来：刚按下不算，靠边才算，到了一侧后范围放宽
     CGPoint from = CGPointMake(40, 100);
     CHECK(XRSDropSideForPoint(from, from, XRSDropNone, b) == XRSDropNone);
     CHECK(XRSDropSideForPoint(CGPointMake(40, 300), from, XRSDropNone, b) == XRSDropLeft);
     CHECK(XRSDropSideForPoint(CGPointMake(400, 300), from, XRSDropNone, b) == XRSDropRight);
     CHECK(XRSDropSideForPoint(CGPointMake(215, 300), from, XRSDropNone, b) == XRSDropNone);
-    CHECK(XRSDropSideForPoint(CGPointMake(100, 300), from, XRSDropNone, b) == XRSDropNone);
-    CHECK(XRSDropSideForPoint(CGPointMake(100, 300), from, XRSDropLeft, b) == XRSDropLeft);
+    CHECK(XRSDropSideForPoint(CGPointMake(130, 300), from, XRSDropNone, b) == XRSDropNone);
+    CHECK(XRSDropSideForPoint(CGPointMake(130, 300), from, XRSDropLeft, b) == XRSDropLeft);
+    // 平着拖到边上也算；按在边上没拖开、往上推都不算
+    CGPoint low = CGPointMake(300, 98);
+    CHECK(XRSDropSideForPoint(CGPointMake(380, 100), low, XRSDropNone, b) == XRSDropRight);
+    CHECK(XRSDropSideForPoint(CGPointMake(400, 110), CGPointMake(390, 98), XRSDropNone, b) == XRSDropNone);
+    CHECK(XRSDropSideForPoint(CGPointMake(390, 40), CGPointMake(390, 98), XRSDropNone, b) == XRSDropNone);
+    // 往边上甩，没到边就松手也算；慢慢停在中间不算；已经在边上往回甩也不算
+    CHECK(XRSDropSideForRelease(CGPointMake(260, 200), CGPointMake(900, 200), from, XRSDropNone, b) == XRSDropRight);
+    CHECK(XRSDropSideForRelease(CGPointMake(170, 200), CGPointMake(-900, 200), from, XRSDropNone, b) == XRSDropLeft);
+    CHECK(XRSDropSideForRelease(CGPointMake(260, 200), CGPointMake(100, 0), from, XRSDropNone, b) == XRSDropNone);
+    CHECK(XRSDropSideForRelease(CGPointMake(350, 200), CGPointMake(-900, 0), from, XRSDropRight, b) == XRSDropNone);
     CHECK(XRSCollapseForDrag(from, from) == 0 && XRSCollapseForDrag(CGPointMake(40, 400), from) == 1);
     CGSize ws = CGSizeMake(155, 228);
     CHECK(CGRectEqualToRect(XRSDropWindowFrame(XRSDropLeft, 400, ws, b), CGRectMake(8, 286, 155, 228)));
@@ -125,7 +157,8 @@ int main(void) {
     XRSPrefs *p = [XRSPrefs new];
     [p setValuesForTesting:@{}];
     CHECK(p.enabled && !p.dragResize);
-    CHECK(!p.bannerBall && !p.prelaunch && p.apps.count == 0);
+    CHECK(!p.bannerBall && p.prelaunch && p.apps.count == 0);
+    CHECK(p.pullFull && p.holdFull && p.doubleTapClose);
     [p setValuesForTesting:@{kXRSEnabled: @NO, kXRSBannerBall: @YES, kXRSApps: @"x"}];
     CHECK(!p.bannerBall && p.apps.count == 0);      // 总开关关掉时，横幅功能也关
     [p setValuesForTesting:@{}];

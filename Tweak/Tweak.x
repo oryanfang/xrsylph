@@ -116,7 +116,7 @@ static BOOL XRSInterfacesAvailable(void) {
 
 #if XRS_DEBUG
 // 调试入口：往这个文件写命令，多条用分号隔开，按顺序执行，「wait 毫秒」表示等一会儿。
-// open 包名、drag left|right|out 包名、rate 0|1|2、close、full、launch 包名、check 包名、state、focus main|window、fit on|off、kb float|attach|native、level 数值
+// open 包名、drag left|right|out 包名、rate 0|1|2、slide、zones、grab drag|pull 点数、grab hold 秒数、close、full、launch 包名、check 包名、state、focus main|window、fit on|off、kb float|attach|native、level 数值
 #define XRS_COMMAND_FILE @"/var/mobile/Library/Caches/com.xyrith.xrsylph.command"
 static void XRSRunCommands(NSArray<NSString *> *commands) {
     if (!commands.count) return;
@@ -130,6 +130,9 @@ static void XRSRunCommands(NSArray<NSString *> *commands) {
     else if ([name isEqualToString:@"drag"] && parts.count > 2) XRSBannerDebugDrag(parts[2], arg);
     else if ([name isEqualToString:@"rate"] && arg) XRSDebugFrameRateMode = arg.intValue;
     else if ([name isEqualToString:@"close"]) [c close];
+    else if ([name isEqualToString:@"slide"]) [c closeSliding];
+    else if ([name isEqualToString:@"zones"]) [c debugZones];
+    else if ([name isEqualToString:@"grab"] && parts.count > 2) [c debugGrab:arg amount:parts[2].doubleValue];
     else if ([name isEqualToString:@"full"]) [c goFullScreen];
     else if ([name isEqualToString:@"launch"] && arg) [(SpringBoard *)UIApplication.sharedApplication launchApplicationWithIdentifier:arg suspended:NO];
     else if ([name isEqualToString:@"check"] && arg) [c debugCheck:arg];

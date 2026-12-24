@@ -24,6 +24,42 @@ CGRect XRSSettledFrame(CGRect f, XRSBounds b) {
     return f;
 }
 
+CGFloat XRSPushedOut(CGRect f, XRSBounds b) {
+    // 按小窗宽度算：推出约六分之一开始收成图标，推出四成多松手才关。
+    // 再远就不行了，手指按在小窗中间时会先碰到屏幕边
+    CGFloat over = MAX(CGRectGetMaxX(f) - b.screen.width, -f.origin.x) / f.size.width;
+    return XRSClampScale((over - 0.16) / 0.47, 0, 1);
+}
+
+BOOL XRSPushCloses(CGRect f, CGFloat velocityX, XRSBounds b) {
+    if (XRSPushedOut(f, b) > 0.55) return YES;
+    // 甩出去要真的用力，并且已经有一部分出了屏幕；往边上随手一放不算
+    if (CGRectGetMaxX(f) > b.screen.width + b.edge && velocityX > 1500) return YES;
+    return f.origin.x < -b.edge && velocityX < -1500;
+}
+
+static CGFloat XRSEase(CGFloat t) {
+    t = XRSClampScale(t, 0, 1);
+    return t * t * (3 - 2 * t);
+}
+
+CGFloat XRSGrownScale(CGRect f, CGFloat grow, XRSBounds b) { return 1 + (b.screen.width / f.size.width - 1) * grow; }
+
+CGPoint XRSGrownCenter(CGRect f, CGFloat grow, XRSBounds b) {
+    CGFloat scale = XRSGrownScale(f, grow, b), w = f.size.width * scale, h = f.size.height * scale;
+    BOOL left = CGRectGetMidX(f) < b.screen.width / 2;
+    CGFloat y = MIN(f.origin.y, MAX(0, b.screen.height - b.edge - h));
+    return CGPointMake(left ? f.origin.x + w / 2 : CGRectGetMaxX(f) - w / 2, y + h / 2);
+}
+
+CGFloat XRSGrowForPull(CGRect f, CGFloat distance, BOOL bottom, XRSBounds b) {
+    CGFloat room = b.screen.width - f.size.width;
+    if (bottom) room *= f.size.height / f.size.width;
+    return room > 0 ? XRSClampScale(distance / room, 0, 0.75) : 0;
+}
+
+CGFloat XRSGrowForHold(CGFloat seconds) { return 0.42 * XRSEase(seconds / 0.62); }
+
 CGRect XRSFrameUnderCard(CGRect card, CGSize size, XRSBounds b) {
     CGFloat travel = b.screen.width - 2 * b.edge - card.size.width;
     CGFloat t = travel > 0 ? XRSClampScale((card.origin.x - b.edge) / travel, 0, 1) : 0.5;
@@ -58,10 +94,18 @@ CGFloat XRSContentHeightAboveKeyboard(CGFloat height, CGFloat topInset, CGFloat 
 }
 
 XRSDropSide XRSDropSideForPoint(CGPoint p, CGPoint start, XRSDropSide current, XRSBounds b) {
-    if (p.y - start.y < 70 && fabs(p.x - start.x) < 150) return XRSDropNone;
-    CGFloat edge = current == XRSDropNone ? 88 : 106;
+    // 往哪个方向拖开都算，平着拖到边上也行。往上是想收起横幅，不算
+    if (hypot(p.x - start.x, p.y - start.y) < 44 || p.y < start.y - 40) return XRSDropNone;
+    CGFloat edge = current == XRSDropNone ? 120 : 138;
     if (p.x < edge) return XRSDropLeft;
     return p.x > b.screen.width - edge ? XRSDropRight : XRSDropNone;
+}
+
+XRSDropSide XRSDropSideForRelease(CGPoint p, CGPoint velocity, CGPoint start, XRSDropSide current, XRSBounds b) {
+    XRSDropSide side = XRSDropSideForPoint(p, start, current, b);
+    if (hypot(velocity.x, velocity.y) < 300) return side;
+    // 往回甩同样按落点算，已经在边上也可以反悔
+    return XRSDropSideForPoint(CGPointMake(p.x + velocity.x * 0.2, p.y + velocity.y * 0.2), start, current, b);
 }
 
 CGFloat XRSCollapseForDrag(CGPoint p, CGPoint start) {

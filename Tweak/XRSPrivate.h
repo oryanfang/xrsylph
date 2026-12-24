@@ -54,6 +54,7 @@
 @property (nonatomic, readonly) NSString *identifier;
 - (UIMutableApplicationSceneSettings *)settings;     // 实际是不可变版本，只读
 - (UIScenePresentationManager *)uiPresentationManager;
+- (NSInteger)contentState;       // 2 是 App 已经画出内容，系统自己打开 App 时也等这个值
 - (FBSceneLayerManager *)layerManager;
 - (void)updateSettings:(id)settings withTransitionContext:(id)context completion:(id)completion;
 - (void)updateSettingsWithBlock:(void (^)(UIMutableApplicationSceneSettings *settings))block;

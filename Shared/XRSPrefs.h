@@ -20,7 +20,10 @@
 #define kXRSKeyboardY @"keyboardY"
 #define kXRSBoot @"boot"                    // 连续崩溃保护的状态，见 XRSBootGuard
 #define kXRSBannerBall @"bannerBall"        // 测试版：长按横幅拖出小窗，默认关
-#define kXRSPrelaunch @"prelaunch"          // 来消息时提前在后台启动，更耗电，默认关
+#define kXRSPrelaunch @"prelaunch"          // 来消息时提前在后台启动，默认开；只在长按横幅功能打开时生效
+#define kXRSPullFull @"pullFull"            // 拉小窗的边放大成全屏
+#define kXRSHoldFull @"holdFull"            // 按住标题栏放大成全屏
+#define kXRSDoubleTapClose @"doubleTapClose"
 #define kXRSApps @"apps"                    // 白名单，包名数组
 #define kXRSLanguage @"prefsLanguage"       // 0 跟随系统，1 中文，2 英文
 
@@ -48,6 +51,9 @@ typedef NS_ENUM(NSInteger, XRSKeyboardStyle) {
 @property (nonatomic, readonly) CGPoint keyboardPlace;
 @property (nonatomic, readonly) BOOL bannerBall;
 @property (nonatomic, readonly) BOOL prelaunch;
+@property (nonatomic, readonly) BOOL pullFull;
+@property (nonatomic, readonly) BOOL holdFull;
+@property (nonatomic, readonly) BOOL doubleTapClose;
 @property (nonatomic, readonly) NSArray<NSString *> *apps;
 - (void)reload;
 // 打开拖角缩放时，记住过的大小优先；否则都用设置里的大小

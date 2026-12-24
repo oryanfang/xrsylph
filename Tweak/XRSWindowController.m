@@ -4,11 +4,20 @@
 #import "XRSPrivate.h"
 #import "XRSBootGuard.h"
 #import "XRSDebug.h"
+#import "XRSDragCard.h"
+#import "XRSFrameTicker.h"
 #import "XRSGeometry.h"
+#import "XRSGrabRecognizer.h"
 #import "XRSPrefs.h"
 
-static const CGFloat kXRSGrabHeight = 22;       // 把手的触摸区，浮在 App 标题栏中间，两侧留给返回和右上角按钮
-static const CGFloat kXRSGrabRatio = 0.4;
+// App 标题栏上方多露出来的一条。露的是 App 自己画在状态栏后面的底色，和标题栏是一体的，圆角也不会切到标题栏
+static const CGFloat kXRSHead = 8;
+static const CGFloat kXRSPullEdge = 20;                             // 小窗外侧这么宽，按住往外拉是放大；点击仍归主 App
+static const CGFloat kXRSGrabAbove = 20;                            // 小窗上方也能按住拖，不用对得很准
+static const CGFloat kXRSTitleBar = 44, kXRSTitleBarMin = 22;       // 一拖就走的部分；前一个是 App 里的尺寸，要乘缩放
+static const CGFloat kXRSInputBar = 60, kXRSInputBarMin = 24;       // 底部输入栏留给 App：按住说话、移动光标都是按住再滑
+static const CGFloat kXRSDoubleTapRatio = 0.6;                      // 双击只认标题栏中间，两侧是返回和右上角按钮
+static const CGFloat kXRSPushedScale = 0.7;     // 推到底时缩成多大
 static const CGFloat kXRSHandle = 26;
 static const NSInteger kXRSKeyboardLayer = 3, kXRSKeyboardProxyLayer = 4;       // FBSceneLayer 的 type
 static const CGFloat kXRSKeyboardHeight = 346;  // 还不知道键盘高度时先用这个，收到通知后更正
@@ -19,6 +28,7 @@ static const CGFloat kXRSKeyboardSnap = 16;             // 悬浮键盘松手时
 static const CGFloat kXRSKeyboardResize = 48;
 static const CGFloat kXRSKeyboardBottom = 24;           // 键盘离屏幕底部至少这么远，让开主屏幕横条
 static const CGFloat kXRSCorner = 14;
+static const CGFloat kXRSScreenCorner = 55;             // 展开到整屏时的圆角，和屏幕一致
 static const CGFloat kXRSFillet = 12;                   // 键盘比小窗宽出来的地方，用内凹的弧线接上
 static const NSTimeInterval kXRSKeyboardFresh = 1.5;    // 刚弹出不久又收起，多半是切换 App 时系统在来回切换输入归属
 static const NSTimeInterval kXRSKeyboardHold = 0.4;     // 这种收起先等一等，期间再弹出就当作没收起过
@@ -27,6 +37,8 @@ static const NSTimeInterval kXRSKeyboardSettle = 0.05;  // 收起和弹出的通
 static const NSTimeInterval kXRSKeyboardSlide = 0.4;    // 键盘收起动画的时长，播完再撤走画面
 static const NSInteger kXRSPriority = 100;      // 高于系统自己的显示者，画面才会给小窗
 static const int kXRSMaxReapply = 5;            // 连续抢回这么多次还不行就关掉小窗，不和系统一直抢
+static const NSInteger kXRSContentReady = 2;
+static const double kXRSContentInterval = 0.05, kXRSContentTimeout = 6;     // 超时就不等了，免得图标一直盖着
 static const int kXRSSceneTries = 30;           // 每次 0.1 秒，等 App 后台启动
 
 // 小窗以外的触摸全部放行给下面的主 App
@@ -36,6 +48,59 @@ static const int kXRSSceneTries = 30;           // 每次 0.1 秒，等 App 后�
 - (UIView *)hitTest:(CGPoint)point withEvent:(UIEvent *)event {
     UIView *v = [super hitTest:point withEvent:event];
     return (v == self || v == self.rootViewController.view) ? nil : v;
+}
+@end
+
+// 外层只管影子，圆角和裁切放在里面的 body：同一层裁切了就画不出影子
+@interface XRSCardView : UIView
+@property (nonatomic, readonly) UIView *body;
+@property (nonatomic) BOOL lifted;      // 拿起来时影子更深
+@end
+@implementation XRSCardView
+- (instancetype)initWithFrame:(CGRect)frame {
+    if ((self = [super initWithFrame:frame])) {
+        _body = [[UIView alloc] initWithFrame:self.bounds];
+        _body.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+        _body.backgroundColor = UIColor.secondarySystemBackgroundColor;
+        _body.layer.cornerRadius = kXRSCorner;
+        _body.layer.cornerCurve = kCACornerCurveContinuous;
+        _body.layer.borderWidth = 0.5;
+        _body.clipsToBounds = YES;
+        [self addSubview:_body];
+        [self updateStyle];
+    }
+    return self;
+}
+- (void)updateStyle {
+    BOOL dark = self.traitCollection.userInterfaceStyle == UIUserInterfaceStyleDark;
+    _body.layer.borderColor = [UIColor colorWithWhite:dark ? 1 : 0 alpha:dark ? 0.18 : 0.12].CGColor;
+    self.layer.shadowOpacity = (dark ? 0.5 : 0.2) + (_lifted ? 0.1 : 0);
+    self.layer.shadowRadius = _lifted ? 18 : 12;
+    self.layer.shadowOffset = CGSizeMake(0, _lifted ? 10 : 5);
+}
+- (void)setLifted:(BOOL)lifted {
+    if (_lifted == lifted) return;
+    _lifted = lifted;
+    // UIView 的动画不管影子，单独播放
+    for (NSString *key in @[@"shadowOpacity", @"shadowRadius", @"shadowOffset"]) {
+        CABasicAnimation *a = [CABasicAnimation animationWithKeyPath:key];
+        a.fromValue = [self.layer valueForKey:key];
+        a.duration = 0.2;
+        [self.layer addAnimation:a forKey:key];
+    }
+    [self updateStyle];
+}
+- (void)layoutSubviews {
+    [super layoutSubviews];
+    self.layer.shadowPath = [UIBezierPath bezierPathWithRoundedRect:self.bounds cornerRadius:kXRSCorner].CGPath;
+}
+- (void)traitCollectionDidChange:(UITraitCollection *)previous {
+    [super traitCollectionDidChange:previous];
+    [self updateStyle];
+}
+- (BOOL)pointInside:(CGPoint)p withEvent:(UIEvent *)event {
+    CGRect b = self.bounds;
+    return CGRectContainsPoint(CGRectMake(0, -kXRSGrabAbove, b.size.width, b.size.height + kXRSGrabAbove), p);
 }
 @end
 
@@ -79,13 +144,26 @@ static const int kXRSSceneTries = 30;           // 每次 0.1 秒，等 App 后�
 @end
 #endif
 
+static CGSize XRSWithHead(CGSize content) { return CGSizeMake(content.width, content.height + kXRSHead); }
+
 @implementation XRSWindowController {
     XRSWindow *_window;
+    UIView *_waiting;           // App 画出内容之前显示的图标，跟着小窗移动
+    UIImageView *_waitingIcon;
+    UIView *_leaving;           // 往屏幕外推时盖上来的图标，和打开时的卡片一样
+    CGRect _dragFrame;          // 手指对应的位置，不限制在屏幕里，也不含缩放
+    CGFloat _grow, _growTime;   // 放大的程度，按住不动已经多久
+    XRSGrabKind _grabKind;
+    BOOL _moved;                // 手指有新位置，下一帧再更新画面
+    XRSFrameTicker *_ticker;
+    BOOL _goingFull;            // 用户放大成全屏，画面交还时用展开的动画
+    UISelectionFeedbackGenerator *_feedback;
     UIView *_clip;              // 显示区域，裁掉 App 顶部给灵动岛留的空白
     UIView *_content;           // 缩放加在这一层：系统更新画面时会重置 presentationView 自己的 transform 和 frame
-    UIView *_card, *_grabArea, *_grabber, *_leftHandle, *_rightHandle;
-    NSUInteger _controlsShown;          // 每次点把手加一，让上一次的自动隐藏失效
-    UIVisualEffectView *_controls;      // 全屏和关闭，点把手才出现
+    XRSCardView *_card;
+    XRSGrabRecognizer *_grab;
+    CGPoint _grabPoint;
+    UIView *_grabArea, *_leftHandle, *_rightHandle;
     BOOL _movedForKeyboard;
     CGRect _frameBeforeKeyboard;
     _UIScenePresenter *_keyboardPresenter;
@@ -152,7 +230,7 @@ static const int kXRSSceneTries = 30;           // 每次 0.1 秒，等 App 后�
 - (CGSize)openSizeForBundleID:(NSString *)bundleID {
     XRSPrefs *p = XRSPrefs.shared;
     CGSize screen = UIScreen.mainScreen.bounds.size;
-    return XRSCardSize(CGSizeMake(screen.width, round(screen.height * p.heightRatio)), [p scaleForBundleID:bundleID]);
+    return XRSWithHead(XRSCardSize(CGSizeMake(screen.width, round(screen.height * p.heightRatio)), [p scaleForBundleID:bundleID]));
 }
 
 - (void)reveal {
@@ -227,7 +305,16 @@ static const int kXRSSceneTries = 30;           // 每次 0.1 秒，等 App 后�
     if (generation != _generation) return;
     FBScene *scene = [self sceneForBundleID:_bundleID];
     if (scene.isValid) {
-        [self presentScene:scene];
+        if (!_covered) {
+            [self presentScene:scene];
+            return;
+        }
+        // 卡片正在动，和刚才的启动错开几帧，不挤在同一帧里
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 30 * NSEC_PER_MSEC), dispatch_get_main_queue(), ^{
+            if (generation != self->_generation) return;
+            if (scene.isValid) [self presentScene:scene];
+            else [self waitForSceneWithTriesLeft:tries - 1 generation:generation];
+        });
         return;
     }
     if (tries <= 0) {
@@ -292,6 +379,25 @@ static const int kXRSSceneTries = 30;           // 每次 0.1 秒，等 App 后�
     [self updateKeyboard];
     [self watchSceneWithGeneration:_generation];
     [self callReady];
+    [self waitForContentSince:CACurrentMediaTime() generation:_generation];
+}
+
+// 图标留到 App 真的画出内容再淡掉，中间不露出空白
+- (void)waitForContentSince:(CFTimeInterval)start generation:(NSUInteger)generation {
+    if (generation != _generation || !_waiting) return;
+    BOOL known = [_scene respondsToSelector:@selector(contentState)];
+    CFTimeInterval waited = CACurrentMediaTime() - start;
+    if (known && _scene.contentState != kXRSContentReady && waited < kXRSContentTimeout) {
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(kXRSContentInterval * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+            [self waitForContentSince:start generation:generation];
+        });
+        return;
+    }
+    XRSDebugLog(@"[window] content state=%ld after %.2fs", known ? (long)_scene.contentState : -1, waited);
+    UIView *waiting = _waiting;
+    _waiting = nil;
+    _waitingIcon = nil;
+    [UIView animateWithDuration:0.22 animations:^{ waiting.alpha = 0; } completion:^(BOOL finished) { [waiting removeFromSuperview]; }];
 }
 
 #pragma mark - 交给 App 的「点了通知」
@@ -521,11 +627,7 @@ static void XRSDumpViews(UIView *v, int depth, NSMutableString *out) {
     _window.rootViewController = [XRSRootViewController new];
     _scale = [XRSPrefs.shared scaleForBundleID:_bundleID];
 
-    _card = [UIView new];
-    _card.backgroundColor = UIColor.secondarySystemBackgroundColor;
-    _card.layer.cornerRadius = kXRSCorner;
-    _card.layer.cornerCurve = kCACornerCurveContinuous;
-    _card.clipsToBounds = YES;
+    _card = [XRSCardView new];
 
     CGSize scene = [self sceneSize];
     _content = [[UIView alloc] initWithFrame:CGRectMake(0, 0, scene.width, scene.height)];
@@ -533,18 +635,14 @@ static void XRSDumpViews(UIView *v, int depth, NSMutableString *out) {
     _clip = [UIView new];
     _clip.clipsToBounds = YES;
     [_clip addSubview:_content];
-    [_card addSubview:_clip];
+    [_card.body addSubview:_clip];
+    _waiting = [self iconCoverWithSize:kXRSCardIcon];
+    _waitingIcon = _waiting.subviews.firstObject;
+    [_card.body addSubview:_waiting];
 
-    _grabArea = [UIView new];
-    [_grabArea addGestureRecognizer:[[UIPanGestureRecognizer alloc] initWithTarget:self action:@selector(drag:)]];
-    [_grabArea addGestureRecognizer:[[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(toggleControls)]];
-    _grabArea.backgroundColor = [UIColor colorWithWhite:0.5 alpha:0.01];
-    _grabber = [UIView new];
-    _grabber.backgroundColor = [UIColor.systemGrayColor colorWithAlphaComponent:0.9];
-    _grabber.layer.cornerRadius = 2;
-    [_grabArea addSubview:_grabber];
+    _grabArea = [UIView new];           // 小窗上方那一条的触摸由它接住，不漏给下面的主 App
+    _grabArea.backgroundColor = [UIColor colorWithWhite:0.5 alpha:0.01];     // 近乎透明，仍能收到触摸
     [_card addSubview:_grabArea];
-    [self buildControls];
     if (XRSPrefs.shared.dragResize) {
         _leftHandle = [self addHandle];
         _rightHandle = [self addHandle];
@@ -555,8 +653,129 @@ static void XRSDumpViews(UIView *v, int depth, NSMutableString *out) {
     _card.frame = XRSSettledFrame((CGRect){origin, size}, [self bounds]);
     [self layoutCard];
     [_window.rootViewController.view addSubview:_card];
+    [self addGrab];
     _window.alpha = _covered ? 0 : 1;
     _window.hidden = NO;        // 不调 makeKeyWindow：主 App 应当保持活跃
+}
+
+// 小窗底色加 App 图标，等待和收走时用
+- (UIView *)iconCoverWithSize:(CGFloat)side {
+    UIView *cover = [UIView new];
+    cover.backgroundColor = UIColor.secondarySystemBackgroundColor;
+    cover.userInteractionEnabled = NO;
+    UIImageView *icon = [[UIImageView alloc] initWithImage:XRSAppIcon(_bundleID)];
+    icon.bounds = CGRectMake(0, 0, side, side);
+    icon.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin | UIViewAutoresizingFlexibleRightMargin | UIViewAutoresizingFlexibleTopMargin | UIViewAutoresizingFlexibleBottomMargin;
+    [cover addSubview:icon];
+    return cover;
+}
+
+- (void)addGrab {
+    _grab = [[XRSGrabRecognizer alloc] initWithTarget:self action:@selector(grabbed:)];
+    __weak XRSWindowController *weakSelf = self;
+    NSUInteger generation = _generation;
+    _grab.zone = ^XRSGrabZone(CGPoint p) {
+        XRSWindowController *c = weakSelf;
+        if (c) c->_grab.growsOnHold = XRSPrefs.shared.holdFull;      // 小窗开着时改设置也马上生效
+        return [c grabZoneAt:p];
+    };
+    _grab.acceptsDoubleTap = ^BOOL(CGPoint p) {
+        XRSWindowController *c = weakSelf;
+        CGRect f = c ? c->_card.frame : CGRectNull;
+        return XRSPrefs.shared.doubleTapClose && [c grabZoneAt:p] == XRSGrabDirect && fabs(p.x - CGRectGetMidX(f)) < f.size.width * kXRSDoubleTapRatio / 2;
+    };
+    _grab.held = ^(BOOL held) {
+        XRSWindowController *c = weakSelf;
+        if (c) c->_card.lifted = held;
+    };
+    _grab.doubleTapped = ^{
+        XRSWindowController *c = weakSelf;
+        if (!c || generation != c->_generation) return;
+        XRSDebugLog(@"[window] double tap");
+        [c closeSliding];
+    };
+    BOOL ok = [_grab attach];
+    XRSDebugLog(@"[window] grab attached=%d", ok);
+    if (ok) return;
+    // 挂不上系统手势时，至少小窗顶上那一条还能用
+    _grab = nil;
+    [_grabArea addGestureRecognizer:[[UIPanGestureRecognizer alloc] initWithTarget:self action:@selector(drag:)]];
+    UITapGestureRecognizer *twice = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(closeSliding)];
+    twice.numberOfTapsRequired = 2;
+    [_grabArea addGestureRecognizer:twice];
+}
+
+// 系统手势不管上面盖着什么都会收到触摸。横幅、控制中心、通知中心盖住小窗时，那里的触摸不归小窗
+- (UIView *)viewCoveringPoint:(CGPoint)p {
+    for (UIScene *s in UIApplication.sharedApplication.connectedScenes) {
+        if (![s isKindOfClass:UIWindowScene.class] || ((UIWindowScene *)s).screen != _window.screen) continue;
+        for (UIWindow *w in ((UIWindowScene *)s).windows) {
+            if (w == _window || w == _grab.view.window || w.hidden || w.alpha < 0.01 || !w.userInteractionEnabled || w.windowLevel <= _window.windowLevel) continue;
+            UIView *v = [w hitTest:[w convertPoint:p fromCoordinateSpace:w.screen.coordinateSpace] withEvent:nil];
+            if (v && v != w && v != w.rootViewController.view) return v;
+        }
+    }
+    return nil;
+}
+
+- (XRSGrabZone)grabZoneAt:(CGPoint)p {
+    XRSGrabZone zone = [self cardZoneAt:p];
+    UIView *cover = zone == XRSGrabNone ? nil : [self viewCoveringPoint:p];
+    if (!cover) return zone;
+    XRSDebugLog(@"[window] covered by %@ in %@ level=%.0f", cover.class, cover.window.class, cover.window.windowLevel);
+    return XRSGrabNone;
+}
+
+- (XRSGrabZone)cardZoneAt:(CGPoint)p {
+    if (!_card || _covered) return XRSGrabNone;
+    if (_keyboardClip && CGRectContainsPoint(_keyboardClip.frame, p)) return XRSGrabNone;
+    CGRect f = _card.frame;
+    CGFloat title = kXRSHead + MAX(kXRSTitleBarMin, kXRSTitleBar * _scale);
+    if (CGRectContainsPoint(CGRectMake(f.origin.x, f.origin.y - kXRSGrabAbove, f.size.width, kXRSGrabAbove + title), p)) return XRSGrabDirect;
+    if (CGRectContainsPoint(f, p)) return p.y < CGRectGetMaxY(f) - MAX(kXRSInputBarMin, kXRSInputBar * _scale) ? XRSGrabHold : XRSGrabNone;
+    if (!XRSPrefs.shared.pullFull) return XRSGrabNone;
+    BOOL left = CGRectGetMidX(f) < _fullSize.width / 2;
+    if (CGRectContainsPoint(CGRectMake(left ? CGRectGetMaxX(f) : f.origin.x - kXRSPullEdge, f.origin.y, kXRSPullEdge, f.size.height), p)) return XRSGrabSide;
+    // 最底下留给回主屏幕的手势
+    if (CGRectContainsPoint(CGRectMake(f.origin.x, CGRectGetMaxY(f), f.size.width, kXRSPullEdge), p) && p.y < _fullSize.height - 30) return XRSGrabBottom;
+    return XRSGrabNone;
+}
+
+- (void)grabbed:(XRSGrabRecognizer *)grab {
+    if (!_card || grab != _grab) return;
+    CGPoint p = grab.point;
+    BOOL cancelled = grab.state == UIGestureRecognizerStateCancelled;
+    switch (grab.state) {
+        case UIGestureRecognizerStateBegan:
+            XRSDebugLog(@"[window] grab began kind=%ld zone=%ld", (long)grab.kind, (long)grab.startZone);
+            _grabPoint = p;
+            _grabKind = grab.kind;
+            if (_grabKind == XRSGrabMove) [self dragBegan];
+            else [self growBegan];
+            break;
+        case UIGestureRecognizerStateChanged:
+            if (_grabKind == XRSGrabGrow && grab.kind == XRSGrabMove) {     // 按着拖走了，改成移动
+                _grabKind = XRSGrabMove;
+                _grow = 0;
+                [self showPushed:0 at:_dragFrame];
+                [self dragBegan];
+            }
+            if (_grabKind == XRSGrabMove) [self dragBy:CGPointMake(p.x - _grabPoint.x, p.y - _grabPoint.y)];
+            else if (_grabKind == XRSGrabPull) {
+                BOOL bottom = grab.startZone == XRSGrabBottom, left = CGRectGetMidX(_dragFrame) < _fullSize.width / 2;
+                CGFloat distance = bottom ? p.y - grab.start.y : (p.x - grab.start.x) * (left ? 1 : -1);
+                [self setGrow:XRSGrowForPull(_dragFrame, distance, bottom, [self screenBounds])];
+            }
+            _grabPoint = p;
+            break;
+        case UIGestureRecognizerStateEnded:
+        case UIGestureRecognizerStateCancelled:
+            XRSDebugLog(@"[window] grab ended kind=%ld state=%ld vx=%.0f grow=%.2f", (long)_grabKind, (long)grab.state, grab.velocityX, _grow);
+            if (_grabKind == XRSGrabMove) [self dragEnded:grab.velocityX cancelled:cancelled];
+            else [self growEnded:cancelled];
+            break;
+        default: break;
+    }
 }
 
 // 底部两个角都能缩放：小窗靠左或靠右时，总有一个角在屏幕内侧
@@ -568,45 +787,13 @@ static void XRSDumpViews(UIView *v, int depth, NSMutableString *out) {
     return v;
 }
 
-static BOOL XRSUsesChinese(void) {
-    NSInteger language = XRSPrefs.shared.language;
-    return language ? language == 1 : [NSLocale.preferredLanguages.firstObject hasPrefix:@"zh"];
-}
-
-- (void)buildControls {
-    _controls = [[UIVisualEffectView alloc] initWithEffect:[UIBlurEffect effectWithStyle:UIBlurEffectStyleSystemThickMaterial]];
-    _controls.layer.cornerRadius = 17;
-    _controls.clipsToBounds = YES;
-    _controls.hidden = YES;
-    NSArray *items = @[@[@"arrow.up.left.and.arrow.down.right", NSStringFromSelector(@selector(goFullScreen)), @"全屏", @"Full Screen"], @[@"xmark", NSStringFromSelector(@selector(close)), @"关闭", @"Close"]];
-    for (NSUInteger i = 0; i < items.count; i++) {
-        UIButton *b = [UIButton buttonWithType:UIButtonTypeSystem];
-        [b setImage:[UIImage systemImageNamed:items[i][0] withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:14 weight:UIImageSymbolWeightSemibold]] forState:UIControlStateNormal];
-        b.tintColor = UIColor.labelColor;
-        b.accessibilityLabel = XRSUsesChinese() ? items[i][2] : items[i][3];
-        b.frame = CGRectMake(i * 48, 0, 48, 34);
-        [b addTarget:self action:NSSelectorFromString(items[i][1]) forControlEvents:UIControlEventTouchUpInside];
-        [_controls.contentView addSubview:b];
-    }
-    [_card addSubview:_controls];
-}
-
-- (void)toggleControls {
-    _controls.hidden = !_controls.hidden;
-    NSUInteger shown = ++_controlsShown;
-    if (_controls.hidden) return;
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 3 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
-        if (shown == self->_controlsShown) self->_controls.hidden = YES;
-    });
-}
-
 // 走系统正常的打开流程，会经过交还画面的拦截
 - (void)goFullScreen {
-    XRSDebugLog(@"[window] full screen button");
+    XRSDebugLog(@"[window] full screen");
     if (_bundleID) [(SpringBoard *)UIApplication.sharedApplication launchApplicationWithIdentifier:_bundleID suspended:NO];
 }
 
-- (CGSize)cardSize { return XRSCardSize(_contentSize, _scale); }
+- (CGSize)cardSize { return XRSWithHead(XRSCardSize(_contentSize, _scale)); }
 
 - (BOOL)typing { return _keyboardPresenter && !_keyboardDismissed; }
 // 原生和拼接的键盘在时，小窗要给它留出位置。悬浮键盘可以拖开，不限制小窗
@@ -620,22 +807,21 @@ static BOOL XRSUsesChinese(void) {
 // 和键盘相接的一边不留圆角，两块才像一个整体
 - (void)updateCorners {
     CACornerMask top = kCALayerMinXMinYCorner | kCALayerMaxXMinYCorner, bottom = kCALayerMinXMaxYCorner | kCALayerMaxXMaxYCorner;
-    _card.layer.maskedCorners = _keyboardClip && _keyboardStyle == XRSKeyboardAttached ? top : (top | bottom);
+    _card.body.layer.maskedCorners = _keyboardClip && _keyboardStyle == XRSKeyboardAttached ? top : (top | bottom);
 }
 
 - (void)layoutCard {
     CGSize s = _card.bounds.size;
-    CGFloat grabWidth = round(s.width * kXRSGrabRatio);
-    _grabArea.frame = CGRectMake((s.width - grabWidth) / 2, 0, grabWidth, kXRSGrabHeight);
-    _grabber.frame = CGRectMake((grabWidth - 32) / 2, 4, 32, 4);
-    _controls.frame = CGRectMake((s.width - 96) / 2, kXRSGrabHeight + 4, 96, 34);
+    _grabArea.frame = CGRectMake(0, -kXRSGrabAbove, s.width, kXRSGrabAbove);
+    _leaving.frame = CGRectMake(0, 0, s.width, s.height);
     _leftHandle.frame = CGRectMake(0, s.height - kXRSHandle, kXRSHandle, kXRSHandle);
     _rightHandle.frame = CGRectMake(s.width - kXRSHandle, s.height - kXRSHandle, kXRSHandle, kXRSHandle);
     _content.transform = CGAffineTransformMakeScale(_scale, _scale);
     [self updateCorners];
     CGSize scene = [self sceneSize];
-    _clip.frame = CGRectMake(0, 0, s.width, s.height);
-    _content.center = CGPointMake(s.width / 2, (scene.height / 2 - _topInset) * _scale);
+    _clip.frame = _waiting.frame = CGRectMake(0, 0, s.width, s.height);
+    _waitingIcon.center = CGPointMake(s.width / 2, s.height / 2);
+    _content.center = CGPointMake(s.width / 2, kXRSHead + (scene.height / 2 - _topInset) * _scale);
 }
 
 static BOOL XRSPanEnded(UIPanGestureRecognizer *pan) {
@@ -672,12 +858,116 @@ static BOOL XRSPanEnded(UIPanGestureRecognizer *pan) {
     UIView *root = _window.rootViewController.view;
     CGPoint t = [pan translationInView:root];
     [pan setTranslation:CGPointZero inView:root];
-    CGRect f = XRSDraggedFrame(CGRectOffset(_card.frame, t.x, t.y), [self bounds]);
-    if (XRSPanEnded(pan)) [self settle:f];
-    else {
-        _card.frame = f;
-        [self layoutKeyboard];
+    if (pan.state == UIGestureRecognizerStateBegan) [self dragBegan];
+    if (XRSPanEnded(pan)) [self dragEnded:[pan velocityInView:root].x cancelled:pan.state == UIGestureRecognizerStateCancelled];
+    else [self dragBy:t];
+}
+
+- (XRSBounds)screenBounds { return (XRSBounds){_fullSize, kXRSWindowTop, kXRSWindowEdge}; }
+
+// 手指的位置先记下，画面跟着屏幕刷新统一更新，不受触摸事件疏密的影响
+- (void)startTicker:(NSString *)name {
+    [_ticker stop];
+    __weak XRSWindowController *weakSelf = self;
+    _ticker = [XRSFrameTicker startWithName:name step:^(CFTimeInterval dt) { [weakSelf step:dt]; }];
+}
+
+- (void)step:(CFTimeInterval)dt {
+    if (!_card) return;
+    if (_grabKind == XRSGrabGrow) {
+        _growTime += dt;
+        [self setGrow:XRSGrowForHold(_growTime)];
     }
+    if (!_moved) return;
+    _moved = NO;
+    if (_grabKind == XRSGrabMove) {
+        [self showPushed:XRSPushedOut(_dragFrame, [self bounds]) at:_dragFrame];
+        return;
+    }
+    [self showPushed:0 at:_dragFrame];
+    CGFloat scale = XRSGrownScale(_dragFrame, _grow, [self screenBounds]);
+    _card.center = XRSGrownCenter(_dragFrame, _grow, [self screenBounds]);
+    _card.transform = CGAffineTransformMakeScale(scale, scale);
+}
+
+- (void)dragBegan {
+    _grabKind = XRSGrabMove;
+    _dragFrame = _card.frame;
+    _card.lifted = YES;
+    [self startTicker:@"drag"];
+}
+
+- (void)dragBy:(CGPoint)t {
+    _dragFrame = XRSDraggedFrame(CGRectOffset(_dragFrame, t.x, t.y), [self bounds]);
+    _moved = YES;
+}
+
+- (void)finishTicker {
+    [self step:0];      // 松手前最后的位置可能还没画
+    [_ticker stop];
+    _ticker = nil;
+    [XRSFrameTicker keepHighFor:0.5 name:@"settle"];
+    _card.lifted = NO;
+}
+
+- (void)dragEnded:(CGFloat)velocityX cancelled:(BOOL)cancelled {
+    [self finishTicker];
+    if (!cancelled && XRSPushCloses(_dragFrame, velocityX, [self bounds])) [self closeSliding];
+    else [self settle:_dragFrame];
+}
+
+- (void)growBegan {
+    _dragFrame = _card.frame;
+    _grow = _growTime = 0;
+    _card.lifted = YES;
+    _feedback = [UISelectionFeedbackGenerator new];
+    [_feedback prepare];
+    [self startTicker:@"grow"];
+}
+
+- (void)setGrow:(CGFloat)grow {
+    if (grow > kXRSGrowFull && _grow <= kXRSGrowFull) [_feedback selectionChanged];     // 可以松手了
+    _grow = grow;
+    _moved = YES;
+}
+
+- (void)growEnded:(BOOL)cancelled {
+    [self finishTicker];
+    BOOL full = !cancelled && _grow > kXRSGrowFull;
+    _grow = 0;
+    _feedback = nil;
+    if (full) [self growFullScreen];
+    else [self moveCardTo:_dragFrame];
+}
+
+- (void)growFullScreen {
+    _goingFull = YES;
+    [XRSFrameTicker keepHighFor:0.6 name:@"full"];
+    [self goFullScreen];
+    // 系统没有打开时，小窗不能停在放大的样子
+    NSUInteger generation = _generation;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 1.5 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
+        if (generation != self->_generation || !self->_card) return;
+        XRSDebugLog(@"[window] full screen did not happen");
+        self->_goingFull = NO;
+        [self settle:self->_dragFrame];
+    });
+}
+
+// 推出屏幕时收成图标卡片，和打开时反过来，看得出松手就会关掉；往回拖就原样恢复
+- (void)showPushed:(CGFloat)amount at:(CGRect)f {
+    if (amount > 0 && !_leaving) {
+        _leaving = [self iconCoverWithSize:kXRSCardIcon];
+        _leaving.frame = CGRectMake(0, 0, f.size.width, f.size.height);
+        _leaving.subviews.firstObject.center = CGPointMake(f.size.width / 2, f.size.height / 2);
+        [_card.body addSubview:_leaving];
+    }
+    _leaving.alpha = MIN(1, amount * 1.8);
+    _card.transform = CGAffineTransformIdentity;
+    _card.frame = f;
+    [self layoutKeyboard];
+    CGFloat scale = 1 - (1 - kXRSPushedScale) * amount;
+    _card.transform = CGAffineTransformMakeScale(scale, scale);
 }
 
 - (void)settle:(CGRect)f {
@@ -689,6 +979,8 @@ static BOOL XRSPanEnded(UIPanGestureRecognizer *pan) {
 - (void)moveCardTo:(CGRect)f {
     [UIView animateWithDuration:0.35 delay:0 usingSpringWithDamping:0.85 initialSpringVelocity:0
                         options:UIViewAnimationOptionAllowUserInteraction animations:^{
+        self->_card.transform = CGAffineTransformIdentity;
+        self->_leaving.alpha = 0;
         self->_card.frame = f;
         [self layoutCard];
         [self layoutKeyboard];
@@ -1100,6 +1392,36 @@ static BOOL XRSPanEnded(UIPanGestureRecognizer *pan) {
     [self updateKeyboard];
 }
 
+// 从标题栏到输入栏各取一点，看判成哪种
+- (void)debugZones {
+    CGRect f = _card.frame;
+    CGFloat x = CGRectGetMidX(f);
+    XRSDebugLog(@"[window] zones above=%ld title=%ld content=%ld input=%ld", (long)[self grabZoneAt:CGPointMake(x, f.origin.y - 10)], (long)[self grabZoneAt:CGPointMake(x, f.origin.y + 14)],
+                (long)[self grabZoneAt:CGPointMake(x, CGRectGetMidY(f))], (long)[self grabZoneAt:CGPointMake(x, CGRectGetMaxY(f) - 8)]);
+}
+
+// 模拟拖一段再放回、拉边、按住标题栏，看帧数和结果
+- (void)debugGrab:(NSString *)kind amount:(CGFloat)amount {
+    if (!_card) return;
+    BOOL drag = [kind isEqualToString:@"drag"], hold = [kind isEqualToString:@"hold"];
+    NSUInteger generation = _generation;
+    if (drag) [self dragBegan];
+    else {
+        _grabKind = hold ? XRSGrabGrow : XRSGrabPull;
+        [self growBegan];
+    }
+    for (int i = 1; i <= 60; i++) dispatch_after(dispatch_time(DISPATCH_TIME_NOW, i * 8 * NSEC_PER_MSEC), dispatch_get_main_queue(), ^{
+        if (generation != self->_generation || hold) return;
+        if (drag) [self dragBy:CGPointMake(-amount / 60, amount / 60)];
+        else [self setGrow:XRSGrowForPull(self->_dragFrame, amount * i / 60, NO, [self screenBounds])];
+    });
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)((hold ? amount : 0.6) * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        if (generation != self->_generation) return;
+        if (drag) [self dragEnded:0 cancelled:NO];
+        else [self growEnded:NO];
+    });
+}
+
 - (void)debugKeepHeight:(BOOL)keep {
     _debugKeepHeight = keep;
     [self updateKeyboard];
@@ -1135,15 +1457,56 @@ static BOOL XRSPanEnded(UIPanGestureRecognizer *pan) {
 }
 
 // 画面马上交还给系统，收起动画用截图播放：动画和交还互不等待，动画出问题也不会卡住全屏打开
+// 用户自己关掉时，小窗收成图标卡片，从靠着的那一边滑出去
+- (void)closeSliding {
+    if (!_bundleID) return;
+    UIWindowScene *ws = _window.windowScene;
+    if (_card && ws) {
+        CGSize size = _card.bounds.size;
+        UIView *shot = [_card.body snapshotViewAfterScreenUpdates:NO];
+        XRSCardView *card = [[XRSCardView alloc] initWithFrame:CGRectMake(0, 0, size.width, size.height)];
+        shot.frame = card.bounds;
+        if (shot) [card.body addSubview:shot];
+        UIView *cover = [self iconCoverWithSize:kXRSCardIcon];
+        cover.frame = card.bounds;
+        cover.subviews.firstObject.center = CGPointMake(size.width / 2, size.height / 2);
+        cover.alpha = _leaving.alpha;
+        [card.body addSubview:cover];
+        card.center = _card.center;
+        card.transform = _card.transform;
+        CGFloat exit = size.width * kXRSPushedScale / 2 + 12;
+        CGFloat x = _card.center.x > _fullSize.width / 2 ? _fullSize.width + exit : -exit;
+        XRSWindow *w = [[XRSWindow alloc] initWithWindowScene:ws];
+        w.windowLevel = _window.windowLevel;
+        w.userInteractionEnabled = NO;
+        w.rootViewController = [XRSRootViewController new];
+        [w.rootViewController.view addSubview:card];
+        w.hidden = NO;
+        [UIView animateWithDuration:0.12 animations:^{ cover.alpha = 1; }];
+        [UIView animateWithDuration:0.3 delay:0 options:UIViewAnimationOptionCurveEaseIn animations:^{
+            card.transform = CGAffineTransformMakeScale(kXRSPushedScale, kXRSPushedScale);
+            card.center = CGPointMake(x, card.center.y);
+        } completion:^(BOOL finished) {
+            w.hidden = YES;
+            w.windowScene = nil;
+        }];
+    }
+    [self close];
+}
+
 - (void)animateSnapshotAway {
-    UIView *shot = [_card snapshotViewAfterScreenUpdates:NO];
+    UIView *shot = [_card.body snapshotViewAfterScreenUpdates:NO];
     if (!shot || !_window.windowScene) return;
     XRSWindow *w = [[XRSWindow alloc] initWithWindowScene:_window.windowScene];
     w.windowLevel = _window.windowLevel;
     w.userInteractionEnabled = NO;
     w.rootViewController = [XRSRootViewController new];
+    if (_goingFull) {
+        [self expandSnapshot:shot in:w];
+        return;
+    }
     shot.frame = _card.frame;
-    shot.layer.cornerRadius = _card.layer.cornerRadius;
+    shot.layer.cornerRadius = kXRSCorner;
     shot.clipsToBounds = YES;
     [w.rootViewController.view addSubview:shot];
     w.hidden = NO;
@@ -1151,6 +1514,36 @@ static BOOL XRSPanEnded(UIPanGestureRecognizer *pan) {
         shot.transform = CGAffineTransformMakeScale(0.2, 0.2);
         shot.alpha = 0;
     } completion:^(BOOL finished) {
+        w.hidden = YES;
+        w.windowScene = nil;
+    }];
+}
+
+// 从松手的样子展开到整屏，快到时淡掉，露出下面系统打开的 App。
+// 小窗比整屏矮，所以外面套一层底色一起展开；截图放到 App 全屏后标题栏所在的高度，淡掉时上下才对得齐
+- (void)expandSnapshot:(UIView *)shot in:(UIWindow *)w {
+    CGSize size = _card.bounds.size;
+    CGFloat from = _card.transform.a, to = _fullSize.width / size.width;
+    UIView *panel = [[UIView alloc] initWithFrame:_card.frame];
+    panel.backgroundColor = UIColor.secondarySystemBackgroundColor;
+    panel.layer.cornerRadius = kXRSCorner * from;
+    panel.layer.cornerCurve = kCACornerCurveContinuous;
+    panel.clipsToBounds = YES;
+    shot.bounds = (CGRect){CGPointZero, size};
+    shot.transform = CGAffineTransformMakeScale(from, from);
+    shot.center = CGPointMake(size.width * from / 2, size.height * from / 2);
+    [panel addSubview:shot];
+    [w.rootViewController.view addSubview:panel];
+    w.hidden = NO;
+    CGFloat top = MAX(0, _topInset - kXRSHead / _scale);
+    CGRect full = {CGPointZero, _fullSize};
+    [UIView animateWithDuration:0.34 delay:0 usingSpringWithDamping:1 initialSpringVelocity:0 options:0 animations:^{
+        panel.frame = full;
+        panel.layer.cornerRadius = kXRSScreenCorner;
+        shot.transform = CGAffineTransformMakeScale(to, to);
+        shot.center = CGPointMake(full.size.width / 2, top + size.height * to / 2);
+    } completion:nil];
+    [UIView animateWithDuration:0.18 delay:0.24 options:UIViewAnimationOptionCurveEaseInOut animations:^{ panel.alpha = 0; } completion:^(BOOL finished) {
         w.hidden = YES;
         w.windowScene = nil;
     }];
@@ -1175,8 +1568,18 @@ static BOOL XRSPanEnded(UIPanGestureRecognizer *pan) {
     _window.hidden = YES;
     _window.windowScene = nil;
     _window = nil;
-    _clip = _content = _card = _grabArea = _grabber = _leftHandle = _rightHandle = nil;
-    _controls = nil;
+    _card = nil;
+    [_grab detach];
+    _grab = nil;
+    [_ticker stop];
+    _ticker = nil;
+    _goingFull = NO;
+    _moved = NO;
+    _grow = 0;
+    _feedback = nil;
+    _clip = _content = _grabArea = _leaving = _leftHandle = _rightHandle = nil;
+    _waiting = nil;
+    _waitingIcon = nil;
     _scene = nil;
     _bundleID = nil;
     _covered = NO;

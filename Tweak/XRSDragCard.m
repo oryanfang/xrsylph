@@ -5,6 +5,11 @@
 + (UIImage *)_applicationIconImageForBundleIdentifier:(NSString *)identifier format:(int)format scale:(CGFloat)scale;
 @end
 
+UIImage *XRSAppIcon(NSString *bundleID) {
+    if (![UIImage respondsToSelector:@selector(_applicationIconImageForBundleIdentifier:format:scale:)]) return nil;
+    return [UIImage _applicationIconImageForBundleIdentifier:bundleID format:2 scale:UIScreen.mainScreen.scale];
+}
+
 @interface CADisplayLink (XRSPrivate)
 - (void)setHighFrameRateReason:(uint32_t)reason;
 @end
@@ -15,7 +20,7 @@ int XRSDebugFrameRateMode = 2;      // 对比用：0 系统默认，1 只申请 
 
 static const CGSize kCard = {108, 146};
 static const CGFloat kBannerCorner = 24, kCardCorner = 22, kWindowCorner = 14;
-static const CGFloat kBannerIcon = 38, kBannerIconInset = 14, kCardIcon = 56;       // 横幅里图标的大小和左边距
+static const CGFloat kBannerIcon = 38, kBannerIconInset = 14;       // 横幅里图标的大小和左边距
 
 static const CGFloat kLifted = 1.03, kReady = 1.07;     // 浮起时、可以松手时的大小
 // 松手后位置和大小用同一个频率的弹簧，同时到位；临界阻尼，不来回晃
@@ -126,9 +131,7 @@ static void XRSSpring(CGFloat *value, CGFloat *velocity, CGFloat target, CGFloat
     _cover = [UIView new];
     _cover.backgroundColor = UIColor.secondarySystemBackgroundColor;
     [_body addSubview:_cover];
-    UIImage *icon = [UIImage respondsToSelector:@selector(_applicationIconImageForBundleIdentifier:format:scale:)]
-        ? [UIImage _applicationIconImageForBundleIdentifier:bundleID format:2 scale:UIScreen.mainScreen.scale] : nil;
-    _icon = [[UIImageView alloc] initWithImage:icon];
+    _icon = [[UIImageView alloc] initWithImage:XRSAppIcon(bundleID)];
     _icon.contentMode = UIViewContentModeScaleAspectFit;
     [_body addSubview:_icon];
     [self layout];
@@ -186,6 +189,13 @@ static void XRSSpring(CGFloat *value, CGFloat *velocity, CGFloat target, CGFloat
     if (side == _side) return;
     _side = side;
     [_feedback selectionChanged];       // 画面上没有别的提示，用轻震表示可以松手了
+}
+
+- (XRSDropSide)sideOnRelease {
+    // 松手前停住的话，下一帧才会把速度降下来，差别很小
+    _side = XRSDropSideForRelease(_finger, _velocity, _start, _side, _bounds);
+    XRSDebugLog(@"[banner] release from=%@ at=%@ v=%.0f,%.0f side=%ld", NSStringFromCGPoint(_start), NSStringFromCGPoint(_finger), _velocity.x, _velocity.y, (long)_side);
+    return _side;
 }
 
 // 拖动时位置直接跟手指，只有大小变化稍作平滑。松手后从当时的位置、大小和速度接着走，不停顿也不换动画
@@ -250,7 +260,7 @@ static void XRSSpring(CGFloat *value, CGFloat *velocity, CGFloat target, CGFloat
     _shot.alpha = content;
     _shot.transform = CGAffineTransformMakeScale(pop, pop);     // 和卡片一起放大缩小，换上的那一刻才对得齐
     _shot.center = CGPointMake(_shot.bounds.size.width * pop / 2, h / 2);
-    CGFloat side = XRSMix(kBannerIcon, kCardIcon, c) * pop;
+    CGFloat side = XRSMix(kBannerIcon, kXRSCardIcon, c) * pop;
     _icon.bounds = CGRectMake(0, 0, side, side);
     _icon.center = CGPointMake(XRSMix((kBannerIconInset + kBannerIcon / 2) * pop, w / 2, c), h / 2);
     _icon.alpha = 1 - content;

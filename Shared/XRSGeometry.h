@@ -20,6 +20,19 @@ CGRect XRSResizedFrame(CGRect old, CGSize size, BOOL leftHandle);
 CGRect XRSDraggedFrame(CGRect f, XRSBounds b);
 // 松手后靠到较近的一边
 CGRect XRSSettledFrame(CGRect f, XRSBounds b);
+// 小窗往屏幕外推了多少：0 还没推，1 推到底。推一点点不算，平时靠边时难免会超出一些
+CGFloat XRSPushedOut(CGRect f, XRSBounds b);
+// 松手时要不要关闭：推得够远，或者已经有一部分出了屏幕并且用力往外甩
+BOOL XRSPushCloses(CGRect f, CGFloat velocityX, XRSBounds b);
+// 小窗放大的程度：0 是原来的大小，1 是整屏宽。到 kXRSGrowFull 松手就全屏
+static const CGFloat kXRSGrowFull = 0.22;
+CGFloat XRSGrownScale(CGRect f, CGFloat grow, XRSBounds b);
+// 放大后的中心：上边不动，靠着的那一边不动；下面放不下时往上移
+CGPoint XRSGrownCenter(CGRect f, CGFloat grow, XRSBounds b);
+// 按住边往外拉了多少，换算成放大的程度，边正好跟着手指
+CGFloat XRSGrowForPull(CGRect f, CGFloat distance, BOOL bottom, XRSBounds b);
+// 按住不动时放大的程度，seconds 从开始变大算起
+CGFloat XRSGrowForHold(CGFloat seconds);
 // 接在小窗下沿的键盘。小窗靠左时两者左边对齐，靠右时右边对齐，中间按比例过渡，
 // 这样键盘不出屏幕，小窗也始终在键盘的宽度以内
 CGRect XRSFrameUnderCard(CGRect card, CGSize size, XRSBounds b);
@@ -35,6 +48,8 @@ CGFloat XRSContentHeightAboveKeyboard(CGFloat height, CGFloat topInset, CGFloat 
 typedef NS_ENUM(NSInteger, XRSDropSide) { XRSDropNone, XRSDropLeft, XRSDropRight };
 // 手指靠近左右边缘时可以松手开窗；已经在一侧时范围放宽一些，避免在边界上来回跳
 XRSDropSide XRSDropSideForPoint(CGPoint p, CGPoint start, XRSDropSide current, XRSBounds b);
+// 松手时按手指的速度往前推一段再判断：往边上甩，手指还没到边就松开了也算
+XRSDropSide XRSDropSideForRelease(CGPoint p, CGPoint velocity, CGPoint start, XRSDropSide current, XRSBounds b);
 // 横幅收成卡片的程度，0 是横幅，1 是卡片。只由拖开的距离决定，往回拖会原样变回横幅
 CGFloat XRSCollapseForDrag(CGPoint p, CGPoint start);
 // 小窗开在松手的一侧，竖直方向对准手指
