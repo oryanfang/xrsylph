@@ -1,0 +1,17 @@
+.theos/
+packages/
+.DS_Store
+local.mk
+tests/build/
+
+# 不公开：设计记录、开发用的探测工具（只留本地）
+HANDOFF.md
+HANDOFF.md.bak
+xrsylph-spec.md
+docs/plan.md
+docs/research.md
+docs/research/
+docs/archive.md
+docs/icon-drafts/
+Tweak/XRSProbe*.m
+.claude/

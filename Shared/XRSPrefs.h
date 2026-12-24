@@ -1,0 +1,38 @@
+// 偏好读取。只用 CoreFoundation / Foundation，Mac 上可以跑单元测试。
+// reload 时整体换一份不可变字典，读的时候不加锁。
+#pragma once
+#import <CoreGraphics/CoreGraphics.h>
+#import <Foundation/Foundation.h>
+
+#define XRS_DOMAIN @"com.xyrith.xrsylph"
+#define XRS_PREFS_CHANGED "com.xyrith.xrsylph/prefschanged"
+
+// 键名和 Prefs/make_plists.py 保持一致
+#define kXRSEnabled @"enabled"
+#define kXRSDefaultScale @"defaultScale"
+#define kXRSHeightRatio @"heightRatio"
+#define kXRSRememberScale @"rememberScale"
+#define kXRSScales @"scales"                // { 包名: 大小 }，拖角缩放后记下的
+#define kXRSLanguage @"prefsLanguage"       // 0 跟随系统，1 中文，2 英文
+
+static const CGFloat kXRSScaleMin = 0.36, kXRSScaleMax = 0.62, kXRSScaleDefault = 0.46;
+static const CGFloat kXRSHeightMin = 0.5, kXRSHeightMax = 0.9, kXRSHeightDefault = 0.68;
+
+@interface XRSPrefs : NSObject
+@property (class, nonatomic, readonly) XRSPrefs *shared;
+@property (nonatomic, readonly) BOOL enabled;
+@property (nonatomic, readonly) BOOL rememberScale;
+@property (nonatomic, readonly) CGFloat defaultScale;
+@property (nonatomic, readonly) CGFloat heightRatio;
+@property (nonatomic, readonly) NSInteger language;
+- (void)reload;
+// 记住过的大小优先，没有就用默认大小
+- (CGFloat)scaleForBundleID:(NSString *)bundleID;
+// 返回记下新大小之后的 scales；没开「记住大小」时返回 nil
+- (NSDictionary *)scalesBySettingScale:(CGFloat)scale forBundleID:(NSString *)bundleID;
+- (void)setValuesForTesting:(NSDictionary *)values;
+@end
+
+// 写入并立即同步。value 为 nil 时删除。notify 为 YES 时通知 SpringBoard 重新读取
+void XRSWritePref(NSString *key, id value, BOOL notify);
+void XRSResetAllPrefs(void);

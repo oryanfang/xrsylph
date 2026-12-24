@@ -1,0 +1,9 @@
+Package: com.xyrith.xrsylph
+Name: xrsylph
+Version: 0.0.1
+Architecture: iphoneos-arm64e
+Description: Reply to messages in a floating window without leaving the current app. Requires a roothide jailbreak.
+Maintainer: xyrith
+Author: xyrith
+Section: Tweaks
+Depends: mobilesubstrate, preferenceloader, firmware (>= 16.0)
