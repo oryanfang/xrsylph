@@ -13,10 +13,21 @@
 #define kXRSHeightRatio @"heightRatio"
 #define kXRSRememberScale @"rememberScale"
 #define kXRSScales @"scales"                // { 包名: 大小 }，拖角缩放后记下的
+#define kXRSKeyboardStyle @"keyboardStyle"  // XRSKeyboardStyle
+#define kXRSKeyboardScale @"keyboardScale"  // 悬浮和拼接共用
+#define kXRSKeyboardX @"keyboardX"          // 悬浮键盘的位置，见 XRSPanelFrame
+#define kXRSKeyboardY @"keyboardY"
 #define kXRSLanguage @"prefsLanguage"       // 0 跟随系统，1 中文，2 英文
 
 static const CGFloat kXRSScaleMin = 0.36, kXRSScaleMax = 0.62, kXRSScaleDefault = 0.46;
 static const CGFloat kXRSHeightMin = 0.5, kXRSHeightMax = 0.9, kXRSHeightDefault = 0.68;
+static const CGFloat kXRSKeyboardScaleMin = 0.55, kXRSKeyboardScaleMax = 0.95, kXRSKeyboardScaleDefault = 0.7;
+
+typedef NS_ENUM(NSInteger, XRSKeyboardStyle) {
+    XRSKeyboardFloating,    // 缩小，默认在屏幕底部居中，可以拖动
+    XRSKeyboardAttached,    // 接在小窗下沿，跟着小窗移动
+    XRSKeyboardNative,      // 系统大小，固定在屏幕底部
+};
 
 @interface XRSPrefs : NSObject
 @property (class, nonatomic, readonly) XRSPrefs *shared;
@@ -25,6 +36,9 @@ static const CGFloat kXRSHeightMin = 0.5, kXRSHeightMax = 0.9, kXRSHeightDefault
 @property (nonatomic, readonly) CGFloat defaultScale;
 @property (nonatomic, readonly) CGFloat heightRatio;
 @property (nonatomic, readonly) NSInteger language;
+@property (nonatomic, readonly) XRSKeyboardStyle keyboardStyle;
+@property (nonatomic, readonly) CGFloat keyboardScale;
+@property (nonatomic, readonly) CGPoint keyboardPlace;
 - (void)reload;
 // 记住过的大小优先，没有就用默认大小
 - (CGFloat)scaleForBundleID:(NSString *)bundleID;

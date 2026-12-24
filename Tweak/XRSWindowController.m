@@ -9,6 +9,21 @@ static const CGFloat kXRSGrabRatio = 0.4;
 static const CGFloat kXRSTop = 59 + 8;          // 让开灵动岛
 static const CGFloat kXRSHandle = 26;
 static const CGFloat kXRSEdge = 8;
+static const NSInteger kXRSKeyboardLayer = 3, kXRSKeyboardProxyLayer = 4;       // FBSceneLayer 的 type
+static const CGFloat kXRSKeyboardHeight = 346;  // 还不知道键盘高度时先用这个，收到通知后更正
+static const CGFloat kXRSKeyboardMinHeight = 200;      // 比这矮的只是输入法上方的工具栏，不能当成键盘高度
+static const CGFloat kXRSKeyboardStrip = 18;            // 拼接时和小窗相接的一条，拖它整块移动，靠屏幕内侧的一端用来缩放
+static const CGFloat kXRSKeyboardGrab = 22;             // 悬浮时顶部的把手，右端用来缩放
+static const CGFloat kXRSKeyboardSnap = 16;             // 悬浮键盘松手时离正中不到这么远就居中
+static const CGFloat kXRSKeyboardResize = 48;
+static const CGFloat kXRSKeyboardBottom = 24;           // 键盘离屏幕底部至少这么远，让开主屏幕横条
+static const CGFloat kXRSCorner = 14;
+static const CGFloat kXRSFillet = 12;                   // 键盘比小窗宽出来的地方，用内凹的弧线接上
+static const NSTimeInterval kXRSKeyboardFresh = 1.5;    // 刚弹出不久又收起，多半是切换 App 时系统在来回切换输入归属
+static const NSTimeInterval kXRSKeyboardHold = 0.4;     // 这种收起先等一等，期间再弹出就当作没收起过
+static const CGFloat kXRSMinContentHeight = 300;       // 键盘再高，小窗里的 App 也至少有这么高
+static const NSTimeInterval kXRSKeyboardSettle = 0.05;  // 收起和弹出的通知会在几毫秒内接连到，合并成一次处理
+static const NSTimeInterval kXRSKeyboardSlide = 0.4;    // 键盘收起动画的时长，播完再撤走画面
 static const NSInteger kXRSPriority = 100;      // 高于系统自己的显示者，画面才会给小窗
 static const int kXRSMaxReapply = 5;            // 连续抢回这么多次还不行就关掉小窗，不和系统一直抢
 static const int kXRSSceneTries = 30;           // 每次 0.1 秒，等 App 后台启动
@@ -23,11 +38,45 @@ static const int kXRSSceneTries = 30;           // 每次 0.1 秒，等 App 后�
 }
 @end
 
+// 左侧接缝处的内凹弧线，右侧用镜像
+@interface XRSFilletView : UIView
+@end
+@implementation XRSFilletView
++ (Class)layerClass { return CAShapeLayer.class; }
+- (instancetype)init {
+    CGFloat r = kXRSFillet;
+    if ((self = [super initWithFrame:CGRectMake(0, 0, r, r)])) {
+        UIBezierPath *p = [UIBezierPath bezierPath];
+        [p moveToPoint:CGPointMake(r, 0)];
+        [p addLineToPoint:CGPointMake(r, r)];
+        [p addLineToPoint:CGPointMake(0, r)];
+        [p addArcWithCenter:CGPointZero radius:r startAngle:M_PI_2 endAngle:0 clockwise:NO];
+        ((CAShapeLayer *)self.layer).path = p.CGPath;
+        self.userInteractionEnabled = NO;
+        [self updateColor];
+    }
+    return self;
+}
+- (void)updateColor { ((CAShapeLayer *)self.layer).fillColor = [UIColor.secondarySystemBackgroundColor resolvedColorWithTraitCollection:self.traitCollection].CGColor; }
+- (void)didMoveToWindow { [self updateColor]; }
+- (void)traitCollectionDidChange:(UITraitCollection *)previous {
+    [super traitCollectionDidChange:previous];
+    [self updateColor];
+}
+@end
+
 @interface XRSRootViewController : UIViewController
 @end
 @implementation XRSRootViewController
 - (UIInterfaceOrientationMask)supportedInterfaceOrientations { return UIInterfaceOrientationMaskPortrait; }
 @end
+
+#if XRS_DEBUG
+@interface NSObject (XRSProbe)
++ (id)keyboardScene;
+- (id)sceneLayer;
+@end
+#endif
 
 @implementation XRSWindowController {
     XRSWindow *_window;
@@ -37,6 +86,25 @@ static const int kXRSSceneTries = 30;           // 每次 0.1 秒，等 App 后�
     UIVisualEffectView *_controls;      // 全屏和关闭，点把手才出现
     BOOL _movedForKeyboard;
     CGRect _frameBeforeKeyboard;
+    _UIScenePresenter *_keyboardPresenter;
+    FBScene *_keyboardScene;
+    UIView *_keyboardClip, *_keyboardContent, *_keyboardStrip, *_keyboardResize, *_leftFillet, *_rightFillet;
+    XRSKeyboardStyle _keyboardStyle;    // 每次弹出时读取，弹出期间不变
+    BOOL _keyboardGrown;        // NO 时拼接键盘高度为 0，悬浮键盘透明；动画在两种状态之间播放
+    CGFloat _keyboardScale, _keyboardScaleAtStart;
+    CGPoint _keyboardPlace;     // 悬浮键盘的位置，见 XRSPanelFrame
+    CGRect _keyboardDragFrame;  // 拖动和缩放期间手指对应的位置，可以在边界外
+    BOOL _arranged;             // 悬浮键盘弹出后，用户自己挪过小窗或键盘，不再自动避让
+#if XRS_DEBUG
+    BOOL _debugKeepHeight;      // 调试对比用：键盘弹出时不缩短画面
+#endif
+    CGFloat _keyboardTop;       // 最近一次的键盘上沿，0 表示还不知道
+    BOOL _keyboardDismissed;    // 已经通知收起、键盘层还没撤掉的那一小段
+    NSTimeInterval _keyboardChangedAt;      // 上一次弹出或收起的时间
+    BOOL _keyboardUpdatePending;
+    NSTimeInterval _keyboardShownAt, _keyboardLeavingAt;    // _keyboardLeavingAt 为 0 表示没有在收起
+    BOOL _arbiterSeenUp, _arbiterSeenDown;  // 系统的键盘状态两种值都见过，才拿它纠正
+    CGFloat _openHeight;        // 没有键盘时 _contentSize 的高度
     CGSize _fullSize, _contentSize;     // _contentSize 是看得见的部分，scene 比它高出 _topInset
     CGFloat _topInset;
     CGFloat _scale, _scaleAtStart;
@@ -142,17 +210,23 @@ static const int kXRSSceneTries = 30;           // 每次 0.1 秒，等 App 后�
     _fullSize = ws.screen.bounds.size;
     // App 按整屏宽度、较短的高度运行，再整体缩小。只靠缩小的话，占地小了字也看不清
     _contentSize = CGSizeMake(_fullSize.width, round(_fullSize.height * XRSPrefs.shared.heightRatio));
+    _openHeight = _contentSize.height;
     _scene = scene;
     _savedSafeArea = scene.settings.safeAreaInsetsPortrait;
     _topInset = _savedSafeArea.top > 0 ? _savedSafeArea.top : 59;
     _savedPeriphery = scene.settings.peripheryInsets;
     _savedStatusBarDisabled = scene.settings.statusBarDisabled;
     _presenter = [scene.uiPresentationManager createPresenterWithIdentifier:@"com.xyrith.xrsylph" priority:kXRSPriority];
+    [_presenter modifyPresentationContext:^(UIMutableScenePresentationContext *context) {
+        context.presentedLayerTypes &= ~((1UL << kXRSKeyboardLayer) | (1UL << kXRSKeyboardProxyLayer));
+    }];
     [self applySettings];
     [_presenter activate];
     [self buildWindowIn:ws];
     XRSDebugLog(@"[window] presented %@ view=%@", scene.identifier, NSStringFromClass(_presenter.presentationView.class));
+    [scene.layerManager addObserver:self];
     [self takeKeyboardFocus];
+    [self updateKeyboard];
     [self watchSceneWithGeneration:_generation];
 }
 
@@ -161,18 +235,34 @@ static const int kXRSSceneTries = 30;           // 每次 0.1 秒，等 App 后�
 }
 
 // 把顶部安全区设成 0 对 App 不起作用（「设置」实测仍留 59 点），所以照常保留，再由 _clip 裁掉
+- (void)fillSettings:(UIMutableApplicationSceneSettings *)settings {
+    settings.frame = (CGRect){CGPointZero, [self sceneSize]};
+    settings.interfaceOrientation = UIInterfaceOrientationPortrait;
+    settings.safeAreaInsetsPortrait = UIEdgeInsetsMake(_topInset, 0, 0, 0);
+    settings.peripheryInsets = UIEdgeInsetsZero;
+    settings.statusBarDisabled = YES;
+    settings.deactivationReasons = 0;
+    settings.foreground = YES;
+}
+
 - (void)applySettings {
-    CGRect frame = {CGPointZero, [self sceneSize]};
-    UIEdgeInsets safe = UIEdgeInsetsMake(_topInset, 0, 0, 0);
-    [_scene updateSettingsWithBlock:^(UIMutableApplicationSceneSettings *settings) {
-        settings.frame = frame;
-        settings.interfaceOrientation = UIInterfaceOrientationPortrait;
-        settings.safeAreaInsetsPortrait = safe;
-        settings.peripheryInsets = UIEdgeInsetsZero;
-        settings.statusBarDisabled = YES;
-        settings.deactivationReasons = 0;
-        settings.foreground = YES;
-    }];
+    [_scene updateSettingsWithBlock:^(UIMutableApplicationSceneSettings *settings) { [self fillSettings:settings]; }];
+}
+
+- (BOOL)hostsScene:(id)scene { return _presenter && scene == _scene; }
+
+// 切换主 App 时，系统会把不在主布局里的 App 放回后台，画面随即清空，小窗会闪白。
+// 在设置生效前改回来，App 不会经历这次退出
+- (id)settingsForScene:(FBScene *)scene replacing:(id)settings {
+    if (![self hostsScene:scene]) return settings;
+    UIMutableApplicationSceneSettings *now = settings;
+    BOOL background = !now.isForeground;
+    if (!background && CGSizeEqualToSize(now.frame.size, [self sceneSize])) return settings;
+    UIMutableApplicationSceneSettings *m = [settings respondsToSelector:@selector(setForeground:)] ? settings : [settings mutableCopy];
+    if (![m respondsToSelector:@selector(setForeground:)]) return settings;
+    XRSDebugLog(@"[window] keep foreground, system wanted fg=%d frame=%@", !background, NSStringFromCGRect(now.frame));
+    [self fillSettings:m];
+    return m;
 }
 
 // 恢复成整屏的设置，全屏打开时才不会露出缩短过的画面
@@ -190,6 +280,36 @@ static const int kXRSSceneTries = 30;           // 每次 0.1 秒，等 App 后�
     }];
 }
 
+#if XRS_DEBUG
+static void XRSDumpViews(UIView *v, int depth, NSMutableString *out) {
+    if (depth > 6) return;
+    [out appendFormat:@"\n%*s%@ %@ hidden=%d", depth * 2, "", NSStringFromClass(v.class), NSStringFromCGRect(v.frame), v.hidden];
+    if ([v respondsToSelector:@selector(sceneLayer)]) [out appendFormat:@" layer=%@", [[v valueForKey:@"sceneLayer"] description]];
+    for (UIView *sub in v.subviews) XRSDumpViews(sub, depth + 1, out);
+}
+
+// 键盘归在哪一类画面层，只能在真机上看。有变化才记，不记内容
+- (void)logLayers {
+    static NSString *last;
+    NSMutableString *out = [NSMutableString string];
+    @try {
+        for (id layer in [(id)_scene valueForKeyPath:@"layerManager.layers"])
+            [out appendFormat:@"\nlayer type=%@ ctx=%@ ext=%@ level=%@", [layer valueForKey:@"type"], [layer valueForKey:@"contextID"], [layer valueForKey:@"externalSceneID"], [layer valueForKey:@"level"]];
+        id presenter = _presenter;
+        [out appendFormat:@"\npresentedLayerTypes=%@", [presenter valueForKeyPath:@"presentationContext.presentedLayerTypes"]];
+        Class manager = NSClassFromString(@"FBSceneManager");
+        id keyboard = [manager respondsToSelector:@selector(keyboardScene)] ? [manager valueForKey:@"keyboardScene"] : nil;
+        [out appendFormat:@"\nkeyboardScene=%@ frame=%@", [keyboard valueForKey:@"identifier"], [keyboard valueForKeyPath:@"settings.frame"]];
+        XRSDumpViews(_presenter.presentationView, 1, out);
+    } @catch (NSException *e) {
+        [out appendFormat:@"\n%@", e.reason];
+    }
+    if ([out isEqualToString:last]) return;
+    last = [out copy];
+    XRSDebugLog(@"[layers]%@", out);
+}
+#endif
+
 // App 自己退出或被系统清掉时，收走空窗口
 - (void)watchSceneWithGeneration:(NSUInteger)generation {
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC), dispatch_get_main_queue(), ^{
@@ -199,7 +319,10 @@ static const int kXRSSceneTries = 30;           // 每次 0.1 秒，等 App 后�
             [self tearDown];
             return;
         }
-        // 系统重新安排前台 App 时，会把不在主布局里的 App 放回后台，小窗就黑了
+#if XRS_DEBUG
+        [self logLayers];
+#endif
+        // 正常由 settingsForScene:replacing: 当场拦下，这里是没拦到时的后备
         UIMutableApplicationSceneSettings *now = self->_scene.settings;
         if (!now.isForeground || !CGSizeEqualToSize(now.frame.size, [self sceneSize])) {
             XRSDebugLog(@"[window] changed by system fg=%d frame=%@ reasons=%lu, reapply", now.isForeground, NSStringFromCGRect(now.frame), (unsigned long)now.deactivationReasons);
@@ -211,6 +334,7 @@ static const int kXRSSceneTries = 30;           // 每次 0.1 秒，等 App 后�
         } else {
             self->_reapplyCount = 0;
         }
+        [self recheckKeyboard];
         [self watchSceneWithGeneration:generation];
     });
 }
@@ -226,7 +350,7 @@ static const int kXRSSceneTries = 30;           // 每次 0.1 秒，等 App 后�
 
     _card = [UIView new];
     _card.backgroundColor = UIColor.secondarySystemBackgroundColor;
-    _card.layer.cornerRadius = 14;
+    _card.layer.cornerRadius = kXRSCorner;
     _card.layer.cornerCurve = kCACornerCurveContinuous;
     _card.clipsToBounds = YES;
 
@@ -293,11 +417,26 @@ static const int kXRSSceneTries = 30;           // 每次 0.1 秒，等 App 后�
 
 // 走系统正常的打开流程，会经过交还画面的拦截
 - (void)goFullScreen {
+    XRSDebugLog(@"[window] full screen button");
     if (_bundleID) [(SpringBoard *)UIApplication.sharedApplication launchApplicationWithIdentifier:_bundleID suspended:NO];
 }
 
 - (CGSize)cardSize { return XRSCardSize(_contentSize, _scale); }
-- (XRSBounds)bounds { return (XRSBounds){_fullSize, kXRSTop, kXRSEdge}; }
+
+- (BOOL)typing { return _keyboardPresenter && !_keyboardDismissed; }
+// 原生和拼接的键盘在时，小窗要给它留出位置。悬浮键盘可以拖开，不限制小窗
+- (XRSBounds)bounds {
+    CGSize area = _fullSize;
+    if ([self typing] && _keyboardStyle == XRSKeyboardNative) area.height = [self keyboardTop];
+    if ([self typing] && _keyboardStyle == XRSKeyboardAttached) area.height -= kXRSKeyboardBottom - kXRSEdge + [self keyboardSize].height;
+    return (XRSBounds){area, kXRSTop, kXRSEdge};
+}
+
+// 和键盘相接的一边不留圆角，两块才像一个整体
+- (void)updateCorners {
+    CACornerMask top = kCALayerMinXMinYCorner | kCALayerMaxXMinYCorner, bottom = kCALayerMinXMaxYCorner | kCALayerMaxXMaxYCorner;
+    _card.layer.maskedCorners = _keyboardClip && _keyboardStyle == XRSKeyboardAttached ? top : (top | bottom);
+}
 
 - (void)layoutCard {
     CGSize s = _card.bounds.size;
@@ -308,6 +447,7 @@ static const int kXRSSceneTries = 30;           // 每次 0.1 秒，等 App 后�
     _leftHandle.frame = CGRectMake(0, s.height - kXRSHandle, kXRSHandle, kXRSHandle);
     _rightHandle.frame = CGRectMake(s.width - kXRSHandle, s.height - kXRSHandle, kXRSHandle, kXRSHandle);
     _content.transform = CGAffineTransformMakeScale(_scale, _scale);
+    [self updateCorners];
     CGSize scene = [self sceneSize];
     _clip.frame = CGRectMake(0, 0, s.width, s.height);
     _content.center = CGPointMake(s.width / 2, (scene.height / 2 - _topInset) * _scale);
@@ -324,6 +464,7 @@ static BOOL XRSPanEnded(UIPanGestureRecognizer *pan) {
     _scale = XRSClampScale(_scaleAtStart + dx / _contentSize.width, kXRSScaleMin, kXRSScaleMax);
     _card.frame = XRSResizedFrame(_card.frame, [self cardSize], left);
     [self layoutCard];
+    [self layoutKeyboard];
     if (!XRSPanEnded(pan)) return;
     XRSDebugLog(@"[window] scale=%.3f", _scale);
     NSDictionary *scales = [XRSPrefs.shared scalesBySettingScale:_scale forBundleID:_bundleID];
@@ -331,7 +472,7 @@ static BOOL XRSPanEnded(UIPanGestureRecognizer *pan) {
         XRSWritePref(kXRSScales, scales, NO);
         [XRSPrefs.shared reload];
     }
-    [self settle:_card.frame];
+    [self moveCardTo:XRSSettledFrame(_card.frame, [self bounds])];      // 只改了大小，键盘收起后仍回原处
 }
 
 - (void)drag:(UIPanGestureRecognizer *)pan {
@@ -340,17 +481,25 @@ static BOOL XRSPanEnded(UIPanGestureRecognizer *pan) {
     [pan setTranslation:CGPointZero inView:root];
     CGRect f = XRSDraggedFrame(CGRectOffset(_card.frame, t.x, t.y), [self bounds]);
     if (XRSPanEnded(pan)) [self settle:f];
-    else _card.frame = f;
+    else {
+        _card.frame = f;
+        [self layoutKeyboard];
+    }
 }
 
 - (void)settle:(CGRect)f {
     _movedForKeyboard = NO;     // 用户自己挪过，键盘收起时不再放回原处
+    _arranged = YES;
     [self moveCardTo:XRSSettledFrame(f, [self bounds])];
 }
 
 - (void)moveCardTo:(CGRect)f {
     [UIView animateWithDuration:0.35 delay:0 usingSpringWithDamping:0.85 initialSpringVelocity:0
-                        options:UIViewAnimationOptionAllowUserInteraction animations:^{ self->_card.frame = f; } completion:nil];
+                        options:UIViewAnimationOptionAllowUserInteraction animations:^{
+        self->_card.frame = f;
+        [self layoutCard];
+        [self layoutKeyboard];
+    } completion:nil];
 }
 
 #pragma mark - 键盘
@@ -368,23 +517,383 @@ static BOOL XRSPanEnded(UIPanGestureRecognizer *pan) {
     [c userFocusRequestForScene:_scene reason:@"xrsylph" completion:nil];
 }
 
-- (void)keyboardWillChangeFrame:(NSNotification *)note {
-    if (!_card) return;
-    CGRect k = [note.userInfo[UIKeyboardFrameEndUserInfoKey] CGRectValue];
-    BOOL visible = k.size.height > 0 && k.origin.y < _fullSize.height;
-    XRSDebugLog(@"[keyboard] frame=%@ visible=%d", NSStringFromCGRect(k), visible);
-    if (visible) {
-        CGRect base = _movedForKeyboard ? _frameBeforeKeyboard : _card.frame;
-        CGRect f = XRSFrameAvoidingKeyboard(base, [self bounds], k.origin.y);
-        if (CGRectEqualToRect(f, _card.frame)) return;
-        _frameBeforeKeyboard = base;
-        _movedForKeyboard = YES;
-        [self moveCardTo:f];
-    } else if (_movedForKeyboard) {
-        _movedForKeyboard = NO;
-        [self moveCardTo:_frameBeforeKeyboard];
-    }
+// 键盘弹出时，App 的画面里会多一个键盘层。直接看这一层，因为 SpringBoard 不是每次都收到键盘通知
+- (BOOL)sceneHasKeyboard {
+    for (FBSceneLayer *layer in _scene.layerManager.layers) if (layer.type == kXRSKeyboardLayer) return YES;
+    return NO;
 }
+
+- (void)sceneLayerManagerDidUpdateLayers:(id)manager {
+    dispatch_async(dispatch_get_main_queue(), ^{ [self scheduleKeyboardUpdate]; });
+}
+
+- (void)scheduleKeyboardUpdate {
+    if (_keyboardUpdatePending) return;
+    _keyboardUpdatePending = YES;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(kXRSKeyboardSettle * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        self->_keyboardUpdatePending = NO;
+        [self updateKeyboard];
+    });
+}
+
+- (void)updateKeyboard {
+    if (!_card) return;
+    BOOL has = [self sceneHasKeyboard];
+    if (!has) _keyboardDismissed = NO;
+    if (has && !_keyboardDismissed) {
+        _keyboardLeavingAt = 0;
+        [self showKeyboard];
+        [self setContentHeight:XRSContentHeightAboveKeyboard(_openHeight, _topInset, [self keyboardTop], kXRSMinContentHeight)];
+        [self avoidKeyboard];
+        return;
+    }
+    if ([self holdKeyboard]) return;
+    BOOL sliding = has && NSProcessInfo.processInfo.systemUptime - _keyboardChangedAt < kXRSKeyboardSlide;
+    if (!sliding) [self hideKeyboard];
+    _keyboardGrown = NO;
+    [self setContentHeight:_openHeight];
+    [self returnFromKeyboard];
+}
+
+- (BOOL)holdKeyboard {
+    if (!_keyboardClip || !_keyboardGrown) return NO;
+    NSTimeInterval now = NSProcessInfo.processInfo.systemUptime;
+    if (!_keyboardLeavingAt) _keyboardLeavingAt = now;
+    if (_keyboardLeavingAt - _keyboardShownAt > kXRSKeyboardFresh || now - _keyboardLeavingAt >= kXRSKeyboardHold) return NO;
+    NSUInteger generation = _generation;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)((kXRSKeyboardHold + 0.02) * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        if (generation == self->_generation) [self updateKeyboard];
+    });
+    return YES;
+}
+
+- (CGFloat)keyboardTop {
+    return _keyboardTop > 0 ? _keyboardTop : _fullSize.height - kXRSKeyboardHeight;
+}
+
+// App 按整屏坐标计算键盘挡住了多少。小窗已经移到键盘上方，画面却比键盘上沿还低，
+// App 就会在底部多留一截空白，所以键盘在时把画面缩短到键盘上沿
+- (void)setContentHeight:(CGFloat)height {
+#if XRS_DEBUG
+    if (_debugKeepHeight) height = _openHeight;
+#endif
+    if (height == _contentSize.height) return;
+    XRSDebugLog(@"[keyboard] content height %.0f -> %.0f", _contentSize.height, height);
+    _contentSize.height = height;
+    [self applySettings];
+    CGSize scene = [self sceneSize];
+    _content.bounds = CGRectMake(0, 0, scene.width, scene.height);
+}
+
+// 系统自己记录的键盘状态。类和属性随版本变化，取不到就返回 nil
+- (id)keyboardArbiter {
+    Class cls = NSClassFromString(@"UIKeyboardSceneDelegate");
+    if (![cls respondsToSelector:@selector(automaticKeyboardArbiterClient)]) return nil;
+    id client = [cls automaticKeyboardArbiterClient];
+    return [client respondsToSelector:@selector(keyboardVisible)] ? client : nil;
+}
+
+// 漏掉一次通知，键盘就会一直不出现，或者一直占着屏幕底部。每秒和系统的记录核对一次
+- (void)recheckKeyboard {
+    id arbiter = [self keyboardArbiter];
+    if (!arbiter) return;
+    BOOL up = [arbiter keyboardVisible];
+    if (up) _arbiterSeenUp = YES;
+    else _arbiterSeenDown = YES;
+    if (!_arbiterSeenUp || !_arbiterSeenDown || ![self sceneHasKeyboard]) return;
+    NSTimeInterval now = NSProcessInfo.processInfo.systemUptime;
+    if (up != _keyboardDismissed || now - _keyboardChangedAt < 1) return;
+    XRSDebugLog(@"[keyboard] missed notification, up=%d", up);
+    _keyboardDismissed = !up;
+    _keyboardChangedAt = now - kXRSKeyboardSlide;       // 动画早已结束，不用再等
+    [self updateKeyboard];
+}
+
+// 键盘画在 App 的画面里会跟着小窗缩小，还会被裁掉，所以单独显示，放在哪里由样式决定。
+// 只露出键盘那一块，上面透明的部分不挡触摸
+- (void)showKeyboard {
+    CGRect full = {CGPointZero, _fullSize};
+    FBScene *scene = [NSClassFromString(@"FBSceneManager") keyboardScene];
+    if (_keyboardPresenter && scene != _keyboardScene) [self hideKeyboard];     // 键盘进程重启后画面会换一个
+    if (!_keyboardPresenter) {
+        if (!scene.isValid) return;
+        _keyboardScene = scene;
+        _keyboardStyle = XRSPrefs.shared.keyboardStyle;
+        _keyboardScale = XRSPrefs.shared.keyboardScale;
+        _keyboardPlace = XRSPrefs.shared.keyboardPlace;
+        _arranged = NO;
+        _keyboardChangedAt = NSProcessInfo.processInfo.systemUptime;        // 刚出现时系统的记录可能还没跟上，先不核对
+        _keyboardPresenter = [scene.uiPresentationManager createPresenterWithIdentifier:@"com.xyrith.xrsylph.keyboard" priority:kXRSPriority];
+        [_keyboardPresenter activate];
+        _keyboardClip = [UIView new];
+        _keyboardClip.clipsToBounds = YES;
+        _keyboardContent = [[UIView alloc] initWithFrame:full];
+        [_keyboardContent addSubview:_keyboardPresenter.presentationView];
+        [_keyboardClip addSubview:_keyboardContent];
+        _keyboardStrip = [UIView new];
+        _keyboardStrip.backgroundColor = [UIColor colorWithWhite:0.5 alpha:0.01];
+        [_keyboardStrip addGestureRecognizer:[[UIPanGestureRecognizer alloc] initWithTarget:self action:@selector(dragStrip:)]];
+        UIView *bar = [UIView new];
+        bar.backgroundColor = [UIColor.systemGrayColor colorWithAlphaComponent:0.9];
+        bar.layer.cornerRadius = 2;
+        [_keyboardStrip addSubview:bar];
+        [_keyboardClip addSubview:_keyboardStrip];
+        _keyboardResize = [UIView new];
+        _keyboardResize.backgroundColor = [UIColor colorWithWhite:0.5 alpha:0.01];
+        [_keyboardResize addGestureRecognizer:[[UIPanGestureRecognizer alloc] initWithTarget:self action:@selector(resizeKeyboard:)]];
+        UIImageView *mark = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:@"arrow.left.and.right" withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:10 weight:UIImageSymbolWeightSemibold]]];
+        mark.tintColor = UIColor.systemGrayColor;
+        mark.contentMode = UIViewContentModeCenter;
+        [_keyboardResize addSubview:mark];
+        [_keyboardClip addSubview:_keyboardResize];     // 不放进 _keyboardStrip，免得两个拖动手势互相抢
+        _leftFillet = [XRSFilletView new];
+        _rightFillet = [XRSFilletView new];
+        _rightFillet.transform = CGAffineTransformMakeScale(-1, 1);
+        [_window.rootViewController.view addSubview:_leftFillet];
+        [_window.rootViewController.view addSubview:_rightFillet];
+        [_window.rootViewController.view addSubview:_keyboardClip];
+        XRSDebugLog(@"[keyboard] show style=%ld top=%.0f", (long)_keyboardStyle, [self keyboardTop]);
+        _keyboardGrown = NO;
+        [self layoutKeyboard];
+    }
+    if (!_keyboardGrown) _keyboardShownAt = NSProcessInfo.processInfo.systemUptime;
+    _keyboardGrown = YES;       // 由 avoidKeyboard 播放出现的动画
+}
+
+- (CGFloat)shownKeyboardScale {
+    if (_keyboardStyle == XRSKeyboardNative) return 1;
+    // 拼接时键盘不比小窗窄，否则接不成一体
+    return _keyboardStyle == XRSKeyboardAttached ? MAX(_keyboardScale, _scale) : _keyboardScale;
+}
+
+- (CGFloat)keyboardStripHeight {
+    if (_keyboardStyle == XRSKeyboardNative) return 0;
+    return _keyboardStyle == XRSKeyboardAttached ? kXRSKeyboardStrip : kXRSKeyboardGrab;
+}
+
+- (CGSize)keyboardSize {
+    CGFloat scale = [self shownKeyboardScale], height = _fullSize.height - [self keyboardTop];
+    return CGSizeMake(round(_fullSize.width * scale), round(height * scale) + [self keyboardStripHeight]);
+}
+
+// 悬浮键盘可放的范围
+- (XRSBounds)keyboardBounds {
+    return (XRSBounds){CGSizeMake(_fullSize.width, _fullSize.height - kXRSKeyboardBottom + kXRSEdge), kXRSTop, kXRSEdge};
+}
+
+// 只有拼接时才和小窗的位置有关
+- (CGRect)keyboardFrameForCard:(CGRect)card {
+    CGSize size = [self keyboardSize];
+    if (_keyboardStyle == XRSKeyboardNative) return CGRectMake(0, [self keyboardTop], size.width, size.height);
+    if (_keyboardStyle == XRSKeyboardFloating) return XRSPanelFrame(size, _keyboardPlace, [self keyboardBounds]);
+    if (!_keyboardGrown) size.height = 0;
+    return XRSFrameUnderCard(card, size, (XRSBounds){_fullSize, kXRSTop, kXRSEdge});
+}
+
+// 键盘画面始终是整屏大小，这里把其中键盘那一块缩放后对齐到 _keyboardClip。
+// 内容按上沿对齐，拼接时 _keyboardClip 变高，键盘就像从小窗里长出来
+- (void)layoutKeyboard {
+    if (!_keyboardClip) return;
+    BOOL native = _keyboardStyle == XRSKeyboardNative, floating = _keyboardStyle == XRSKeyboardFloating, attached = _keyboardStyle == XRSKeyboardAttached;
+    CGRect card = _card.frame, f = [self keyboardFrameForCard:card];
+    CGFloat scale = [self shownKeyboardScale], strip = [self keyboardStripHeight];
+    _keyboardClip.frame = f;
+    _keyboardClip.alpha = floating && !_keyboardGrown ? 0 : 1;
+    _keyboardClip.backgroundColor = native ? nil : UIColor.secondarySystemBackgroundColor;
+    _keyboardContent.transform = CGAffineTransformMakeScale(scale, scale);
+    _keyboardContent.center = CGPointMake(f.size.width / 2, strip + (_fullSize.height / 2 - [self keyboardTop]) * scale);
+    _keyboardStrip.hidden = _keyboardResize.hidden = native;
+    _keyboardStrip.frame = CGRectMake(0, 0, f.size.width, strip);
+    UIView *bar = _keyboardStrip.subviews.firstObject;
+    bar.hidden = !floating;
+    bar.frame = CGRectMake((f.size.width - 36) / 2, 9, 36, 4);
+    BOOL left = [self resizesFromLeft];
+    _keyboardResize.frame = CGRectMake(left ? 0 : f.size.width - kXRSKeyboardResize, 0, kXRSKeyboardResize, strip);
+    _keyboardResize.subviews.firstObject.frame = CGRectMake(left ? 8 : kXRSKeyboardResize - 28, 0, 20, strip);
+
+    // 拼接时，宽出来的部分够放下圆角和弧线才画，否则两边直接对齐
+    CGFloat need = kXRSCorner + kXRSFillet;
+    BOOL leftStep = attached && CGRectGetMinX(card) - CGRectGetMinX(f) >= need;
+    BOOL rightStep = attached && CGRectGetMaxX(f) - CGRectGetMaxX(card) >= need;
+    _keyboardClip.layer.cornerRadius = native ? 0 : kXRSCorner;
+    _keyboardClip.layer.cornerCurve = kCACornerCurveContinuous;
+    _keyboardClip.layer.maskedCorners = kCALayerMinXMaxYCorner | kCALayerMaxXMaxYCorner
+        | (floating || leftStep ? kCALayerMinXMinYCorner : 0) | (floating || rightStep ? kCALayerMaxXMinYCorner : 0);
+    CGFloat y = f.origin.y - kXRSFillet / 2;
+    _leftFillet.center = CGPointMake(CGRectGetMinX(card) - kXRSFillet / 2, y);
+    _rightFillet.center = CGPointMake(CGRectGetMaxX(card) + kXRSFillet / 2, y);
+    _leftFillet.alpha = leftStep && _keyboardGrown ? 1 : 0;
+    _rightFillet.alpha = rightStep && _keyboardGrown ? 1 : 0;
+}
+
+- (void)dragStrip:(UIPanGestureRecognizer *)pan {
+    if (_keyboardStyle == XRSKeyboardAttached) [self drag:pan];
+    else [self dragKeyboard:pan];
+}
+
+- (void)dragKeyboard:(UIPanGestureRecognizer *)pan {
+    UIView *root = _window.rootViewController.view;
+    CGPoint t = [pan translationInView:root];
+    [pan setTranslation:CGPointZero inView:root];
+    // 从手指的位移累加，拖出边界再拖回来时仍然跟手
+    if (pan.state == UIGestureRecognizerStateBegan) _keyboardDragFrame = _keyboardClip.frame;
+    _keyboardDragFrame = CGRectOffset(_keyboardDragFrame, t.x, t.y);
+    _arranged = YES;
+    CGRect f = _keyboardDragFrame;
+    BOOL ended = XRSPanEnded(pan);
+    if (ended && fabs(CGRectGetMidX(f) - _fullSize.width / 2) < kXRSKeyboardSnap) f.origin.x = (_fullSize.width - f.size.width) / 2;
+    _keyboardPlace = XRSPanelPlace(f, [self keyboardBounds]);
+    if (!ended) {
+        [self layoutKeyboard];
+        return;
+    }
+    [UIView animateWithDuration:0.2 animations:^{ [self layoutKeyboard]; }];
+    [self saveKeyboard];
+}
+
+// 拼接且靠右时键盘往左伸，缩放的一端也放在左边，手指往外拖就是变大
+- (BOOL)resizesFromLeft { return _keyboardStyle == XRSKeyboardAttached && CGRectGetMidX(_card.frame) > _fullSize.width / 2; }
+
+- (void)resizeKeyboard:(UIPanGestureRecognizer *)pan {
+    if (pan.state == UIGestureRecognizerStateBegan) {
+        _keyboardScaleAtStart = [self shownKeyboardScale];
+        _keyboardDragFrame = _keyboardClip.frame;
+    }
+    CGFloat dx = [pan translationInView:_window.rootViewController.view].x * ([self resizesFromLeft] ? -1 : 1);
+    _keyboardScale = XRSClampScale(_keyboardScaleAtStart + dx / _fullSize.width, kXRSKeyboardScaleMin, kXRSKeyboardScaleMax);
+    if (_keyboardStyle == XRSKeyboardFloating) {
+        // 左下角不动
+        CGSize size = [self keyboardSize];
+        _arranged = YES;
+        _keyboardPlace = XRSPanelPlace(CGRectMake(_keyboardDragFrame.origin.x, CGRectGetMaxY(_keyboardDragFrame) - size.height, size.width, size.height), [self keyboardBounds]);
+    } else {
+        _card.frame = XRSDraggedFrame(_card.frame, [self bounds]);      // 变高后底部放不下时，整块上移
+    }
+    [self layoutKeyboard];
+    if (XRSPanEnded(pan)) [self saveKeyboard];
+}
+
+- (void)saveKeyboard {
+    XRSDebugLog(@"[keyboard] scale=%.2f place=%@", _keyboardScale, NSStringFromCGPoint(_keyboardPlace));
+    XRSWritePref(kXRSKeyboardScale, @(_keyboardScale), NO);
+    if (_keyboardStyle == XRSKeyboardFloating) {
+        XRSWritePref(kXRSKeyboardX, @(_keyboardPlace.x), NO);
+        XRSWritePref(kXRSKeyboardY, @(_keyboardPlace.y), NO);
+    }
+    [XRSPrefs.shared reload];
+}
+
+- (void)hideKeyboard {
+    if (!_keyboardPresenter) return;
+    XRSDebugLog(@"[keyboard] hide");
+    [_keyboardPresenter deactivate];
+    [_keyboardClip removeFromSuperview];
+    [_keyboardPresenter invalidate];
+    _keyboardPresenter = nil;
+    _keyboardScene = nil;
+    [_leftFillet removeFromSuperview];
+    [_rightFillet removeFromSuperview];
+    _keyboardClip = _keyboardContent = _keyboardStrip = _keyboardResize = _leftFillet = _rightFillet = nil;
+    _keyboardGrown = NO;
+    _keyboardLeavingAt = 0;
+    [self updateCorners];
+}
+
+// 键盘弹出前的位置，按现在的大小换算，仍靠原来那一边
+- (CGRect)homeFrame {
+    CGRect old = _movedForKeyboard ? _frameBeforeKeyboard : _card.frame;
+    CGSize size = [self cardSize];
+    CGRect f = CGRectMake(CGRectGetMidX(old) - size.width / 2, old.origin.y, size.width, size.height);
+    return XRSSettledFrame(f, (XRSBounds){_fullSize, kXRSTop, kXRSEdge});
+}
+
+- (void)avoidKeyboard {
+    CGRect home = [self homeFrame];
+    BOOL floating = _keyboardStyle == XRSKeyboardFloating;
+    CGRect f = floating ? XRSFrameAvoidingPanel(home, [self bounds], [self keyboardFrameForCard:home]) : XRSDraggedFrame(home, [self bounds]);
+    BOOL stay = floating && _arranged;
+    if (stay) f = (CGRect){_card.frame.origin, home.size};
+    if (!stay && !_movedForKeyboard && !CGRectEqualToRect(f, home)) {
+        _frameBeforeKeyboard = _card.frame;
+        _movedForKeyboard = YES;
+    }
+    BOOL placed = CGRectEqualToRect(f, _card.frame) && CGRectEqualToRect([self keyboardFrameForCard:f], _keyboardClip.frame) && _keyboardClip.alpha == 1;
+    if (!placed) [self moveCardTo:f];
+}
+
+- (void)returnFromKeyboard {
+    CGRect home = [self homeFrame];
+    BOOL resized = !CGSizeEqualToSize(home.size, _card.frame.size);
+    if (!_movedForKeyboard && !resized && !_keyboardClip) return;
+    _movedForKeyboard = NO;
+    [self moveCardTo:home];
+}
+
+// 小窗没开时也记下键盘高度，下次打开小窗直接能用
+- (void)keyboardWillChangeFrame:(NSNotification *)note {
+    CGRect k = [note.userInfo[UIKeyboardFrameEndUserInfoKey] CGRectValue];
+    CGSize screen = UIScreen.mainScreen.bounds.size;
+    BOOL visible = k.size.height > 0 && k.origin.y < screen.height;
+    BOOL portrait = k.size.width == MIN(screen.width, screen.height);
+    if (visible && portrait && k.size.height >= kXRSKeyboardMinHeight) _keyboardTop = k.origin.y;
+    if (!_card) return;
+    XRSDebugLog(@"[keyboard] frame=%@ visible=%d", NSStringFromCGRect(k), visible);
+    if (_keyboardDismissed == visible) _keyboardChangedAt = NSProcessInfo.processInfo.systemUptime;
+    _keyboardDismissed = !visible;
+    [self scheduleKeyboardUpdate];
+    if (visible) return;
+    // 等键盘收起的动画播完再撤走画面
+    NSUInteger generation = _generation;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)((kXRSKeyboardSlide + 0.05) * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        if (generation == self->_generation) [self updateKeyboard];
+    });
+}
+
+#if XRS_DEBUG
+// 只记归属和层的类别，不记主 App 是哪一个，也不记输入内容
+- (void)logKeyboardState {
+    FBScene *main = [self mainAppScene];
+    id focus = nil, position = nil;
+    id arbiter = [self keyboardArbiter];
+    @try {
+        focus = [(id)[self focusController] valueForKey:@"externalSceneWithFocus"];
+        NSString *state = [arbiter respondsToSelector:NSSelectorFromString(@"currentUIState")] ? @"currentUIState" : @"currentState";
+        position = [arbiter valueForKeyPath:[state stringByAppendingString:@".keyboardPosition"]];
+    } @catch (NSException *e) {
+        XRSDebugLog(@"[state] %@", e.reason);
+    }
+    NSString *owner = !focus ? @"none" : focus == _scene ? @"window" : focus == main ? @"main" : NSStringFromClass([focus class]);
+    XRSDebugLog(@"[state] focus=%@ window=%@ main=%@ dismissed=%d shown=%d top=%.0f height=%.0f/%.0f arbiter=%@ up=%d position=%@ mainReasons=%lu",
+                owner, [_scene.layerManager.layers valueForKey:@"type"], [main.layerManager.layers valueForKey:@"type"], _keyboardDismissed, _keyboardPresenter != nil,
+                [self keyboardTop], _contentSize.height, _openHeight, NSStringFromClass([arbiter class]), [arbiter keyboardVisible], position,
+                (unsigned long)main.settings.deactivationReasons);
+}
+
+- (FBScene *)mainAppScene {
+    NSString *front = [(SpringBoard *)UIApplication.sharedApplication _accessibilityFrontMostApplication].bundleIdentifier;
+    return front ? [self sceneForBundleID:front] : nil;
+}
+
+- (void)debugFocusMainApp:(BOOL)mainApp {
+    FBScene *scene = mainApp ? [self mainAppScene] : _scene;
+    XRSDebugLog(@"[keyboard] debug focus main=%d scene=%d", mainApp, scene != nil);
+    if (scene.isValid) [[self focusController] userFocusRequestForScene:scene reason:@"xrsylph" completion:nil];
+}
+
+- (void)debugKeyboardStyle:(NSString *)name {
+    NSUInteger style = [@[@"float", @"attach", @"native"] indexOfObject:name];
+    if (style == NSNotFound) return;
+    XRSWritePref(kXRSKeyboardStyle, @(style), NO);
+    [XRSPrefs.shared reload];
+    if (_keyboardPresenter) [self hideKeyboard];
+    [self updateKeyboard];
+}
+
+- (void)debugKeepHeight:(BOOL)keep {
+    _debugKeepHeight = keep;
+    [self updateKeyboard];
+}
+#endif
 
 #pragma mark - 关闭
 
@@ -430,6 +939,9 @@ static BOOL XRSPanEnded(UIPanGestureRecognizer *pan) {
 - (void)tearDown {
     _generation++;
     if (_scene.isValid) [[self focusController] removeKeyboardFocusFromScene:_scene];
+    [_scene.layerManager removeObserver:self];
+    [self hideKeyboard];
+    _keyboardDismissed = NO;
     _movedForKeyboard = NO;
     _reapplyCount = 0;
     [_presenter deactivate];

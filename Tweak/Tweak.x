@@ -23,6 +23,26 @@
 %end
 %end
 
+// 系统修改画面设置的两个入口，其他几个方法都会转到这里
+%group KeepForeground
+%hook FBScene
+- (void)updateSettings:(id)settings withTransitionContext:(id)context completion:(id)completion {
+    %orig([XRSWindowController.shared settingsForScene:self replacing:settings], context, completion);
+}
+- (void)performUpdate:(void (^)(id settings, id context))update withCompletion:(id)completion {
+    if (!update || ![XRSWindowController.shared hostsScene:self]) {
+        %orig;
+        return;
+    }
+    // 传进来的 settings 可以直接改，返回值就是它自己
+    %orig(^(id settings, id context) {
+        update(settings, context);
+        [XRSWindowController.shared settingsForScene:self replacing:settings];
+    }, completion);
+}
+%end
+%end
+
 // 缺任何一个接口就整个停用，不冒让 SpringBoard 崩溃的风险
 static BOOL XRSInterfacesAvailable(void) {
     NSArray<NSArray<NSString *> *> *needed = @[
@@ -49,6 +69,14 @@ static BOOL XRSInterfacesAvailable(void) {
         @[@"-", @"_UIScenePresenter", @"invalidate"],
         @[@"-", @"_UIScenePresenter", @"presentationView"],
         @[@"-", @"UIMutableApplicationSceneSettings", @"setDeactivationReasons:"],
+        @[@"-", @"_UIScenePresenter", @"modifyPresentationContext:"],
+        @[@"-", @"UIMutableScenePresentationContext", @"setPresentedLayerTypes:"],
+        @[@"+", @"FBSceneManager", @"keyboardScene"],
+        @[@"-", @"FBScene", @"layerManager"],
+        @[@"-", @"FBSceneLayerManager", @"layers"],
+        @[@"-", @"FBSceneLayerManager", @"addObserver:"],
+        @[@"-", @"FBSceneLayerManager", @"removeObserver:"],
+        @[@"-", @"FBSceneLayer", @"type"],
     ];
     BOOL ok = YES;
     for (NSArray<NSString *> *n in needed) {
@@ -62,7 +90,7 @@ static BOOL XRSInterfacesAvailable(void) {
 }
 
 #if XRS_DEBUG
-// 调试入口：往这个文件写「open 包名」或「close」。做好通知横幅的入口后删掉
+// 调试入口：往这个文件写「open 包名」「close」「state」「focus main|window」「fit on|off」「kb float|attach|native」。做好通知横幅的入口后删掉
 #define XRS_COMMAND_FILE @"/var/mobile/Library/Caches/com.xyrith.xrsylph.command"
 static void XRSStartCommandWatcher(void) {
     static dispatch_source_t timer;
@@ -76,6 +104,10 @@ static void XRSStartCommandWatcher(void) {
         NSArray<NSString *> *parts = [[text stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet] componentsSeparatedByString:@" "];
         if ([parts[0] isEqualToString:@"open"] && parts.count == 2) [XRSWindowController.shared openBundleID:parts[1]];
         else if ([parts[0] isEqualToString:@"close"]) [XRSWindowController.shared close];
+        else if ([parts[0] isEqualToString:@"state"]) [XRSWindowController.shared logKeyboardState];
+        else if ([parts[0] isEqualToString:@"focus"] && parts.count == 2) [XRSWindowController.shared debugFocusMainApp:[parts[1] isEqualToString:@"main"]];
+        else if ([parts[0] isEqualToString:@"kb"] && parts.count == 2) [XRSWindowController.shared debugKeyboardStyle:parts[1]];
+        else if ([parts[0] isEqualToString:@"fit"] && parts.count == 2) [XRSWindowController.shared debugKeepHeight:[parts[1] isEqualToString:@"off"]];
     });
     dispatch_resume(timer);
 }
@@ -87,6 +119,10 @@ static void XRSStartCommandWatcher(void) {
         return;
     }
     %init(HandOff);
+    // 没有这两个方法时，小窗仍能用，只是切换主 App 时会闪一下
+    Class scene = NSClassFromString(@"FBScene");
+    if (class_getInstanceMethod(scene, @selector(updateSettings:withTransitionContext:completion:)) && class_getInstanceMethod(scene, @selector(performUpdate:withCompletion:))) %init(KeepForeground);
+    else XRSDebugLog(@"missing FBScene update methods");
     // 锁屏时关掉小窗，不在锁屏上露出聊天内容
     static int token;
     notify_register_dispatch("com.apple.springboard.lockcomplete", &token, dispatch_get_main_queue(), ^(int t) { [XRSWindowController.shared close]; });

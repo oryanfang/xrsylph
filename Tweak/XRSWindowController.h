@@ -11,4 +11,13 @@
 - (void)close;
 // 系统要全屏打开小窗里的 App：只交还画面，前后台状态留给系统改，避免两边同时改
 - (void)handOffToSystem;
+- (BOOL)hostsScene:(id)scene;
+// scene 是小窗的画面时，返回保持在前台的设置；其他画面原样返回
+- (id)settingsForScene:(id)scene replacing:(id)settings;
+#if XRS_DEBUG
+- (void)logKeyboardState;
+- (void)debugFocusMainApp:(BOOL)mainApp;
+- (void)debugKeepHeight:(BOOL)keep;
+- (void)debugKeyboardStyle:(NSString *)name;
+#endif
 @end

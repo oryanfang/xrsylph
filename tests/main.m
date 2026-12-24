@@ -30,10 +30,55 @@ int main(void) {
     // 比屏幕还高时贴着顶部，不会跑到灵动岛上
     CHECK(XRSSettledFrame(CGRectMake(20, 300, 198, 1200), b).origin.y == 67);
 
-    // 键盘
-    CHECK(CGRectEqualToRect(XRSFrameAvoidingKeyboard(f, b, 596), f));
-    CHECK(CGRectGetMaxY(XRSFrameAvoidingKeyboard(CGRectMake(8, 600, 198, 292), b, 596)) == 588);
-    CHECK(XRSFrameAvoidingKeyboard(CGRectMake(8, 600, 198, 700), b, 596).origin.y == 67);
+    // 悬浮键盘：默认底部居中，拖出边界会停在边上，换算回来是同一个位置
+    XRSBounds kb = {{430, 916}, 67, 8};
+    CGSize ps = CGSizeMake(300, 264);
+    CGRect kf = XRSPanelFrame(ps, CGPointMake(0.5, 1), kb);
+    CHECK(CGRectGetMidX(kf) == 215 && CGRectGetMaxY(kf) == 908);
+    CHECK(XRSPanelFrame(ps, CGPointMake(0, 0), kb).origin.x == 8 && XRSPanelFrame(ps, CGPointMake(0, 0), kb).origin.y == 67);
+    CGPoint out = XRSPanelPlace(CGRectMake(-90, 2000, 300, 264), kb);
+    CHECK(out.x == 0 && out.y == 1);
+    CGRect placed = XRSPanelFrame(ps, XRSPanelPlace(CGRectMake(50, 300, 300, 264), kb), kb);
+    CHECK(fabs(placed.origin.x - 50) < 0.01 && fabs(placed.origin.y - 300) < 0.01);
+    CHECK(XRSPanelPlace(CGRectMake(8, 67, 414, 841), kb).x == 0.5);
+
+    // 小窗让开键盘
+    CHECK(CGRectEqualToRect(XRSFrameAvoidingPanel(f, b, kf), f));
+    CHECK(CGRectGetMaxY(XRSFrameAvoidingPanel(CGRectMake(8, 600, 198, 242), b, kf)) == 636);
+    CHECK(XRSFrameAvoidingPanel(f, b, CGRectMake(65, 80, 300, 264)).origin.y == 352);
+    CHECK(XRSFrameAvoidingPanel(CGRectMake(8, 300, 198, 500), b, CGRectMake(65, 500, 300, 264)).origin.y == 67);
+
+    // 键盘接在小窗下沿：靠边时对齐同一边，中间时小窗仍在键盘宽度以内
+    CGSize ks = CGSizeMake(301, 260);
+    CGRect under = XRSFrameUnderCard(CGRectMake(8, 300, 198, 242), ks, b);
+    CHECK(under.origin.x == 8 && under.origin.y == 542);
+    CHECK(CGRectGetMaxX(XRSFrameUnderCard(CGRectMake(224, 300, 198, 242), ks, b)) == 422);
+    under = XRSFrameUnderCard(CGRectMake(116, 300, 198, 242), ks, b);
+    CHECK(CGRectGetMidX(under) == 215 && under.origin.x < 116 && CGRectGetMaxX(under) > 314);
+    CHECK(XRSFrameUnderCard(CGRectMake(-60, 300, 198, 242), ks, b).origin.x == 8);
+    CHECK(XRSFrameUnderCard(CGRectMake(8, 300, 414, 242), ks, b).origin.x == 64.5);
+
+    // 键盘在时可放的区域到键盘上沿为止
+    XRSBounds k = b;
+    k.screen.height = 586;
+    CHECK(CGRectGetMaxY(XRSSettledFrame(CGRectMake(20, 700, 198, 292), k)) == 578);
+    CHECK(XRSContentHeightAboveKeyboard(634, 59, 586, 300) == 527);
+    CHECK(XRSContentHeightAboveKeyboard(480, 59, 586, 300) == 480);
+    CHECK(XRSContentHeightAboveKeyboard(634, 59, 320, 300) == 300);
+    CHECK(XRSContentHeightAboveKeyboard(280, 59, 320, 300) == 280);
+
+    // 键盘大小的偏好：没设过、越界、类型不对
+    XRSPrefs *kp = [XRSPrefs new];
+    [kp setValuesForTesting:@{}];
+    CHECK(kp.keyboardScale == kXRSKeyboardScaleDefault && kp.keyboardStyle == XRSKeyboardFloating);
+    CHECK(kp.keyboardPlace.x == 0.5 && kp.keyboardPlace.y == 1);
+    [kp setValuesForTesting:@{kXRSKeyboardScale: @3, kXRSKeyboardStyle: @2, kXRSKeyboardX: @-1, kXRSKeyboardY: @0.25}];
+    CHECK(kp.keyboardScale == kXRSKeyboardScaleMax && kp.keyboardStyle == XRSKeyboardNative);
+    CHECK(kp.keyboardPlace.x == 0 && kp.keyboardPlace.y == 0.25);
+    [kp setValuesForTesting:@{kXRSKeyboardStyle: @9}];
+    CHECK(kp.keyboardStyle == XRSKeyboardFloating);
+    [kp setValuesForTesting:@{kXRSKeyboardScale: @"a"}];
+    CHECK(kp.keyboardScale == kXRSKeyboardScaleDefault);
 
     // 偏好：空、越界、类型不对时都有可用的值
     XRSPrefs *p = [XRSPrefs new];

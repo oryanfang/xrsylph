@@ -17,5 +17,14 @@ CGRect XRSResizedFrame(CGRect old, CGSize size, BOOL leftHandle);
 CGRect XRSDraggedFrame(CGRect f, XRSBounds b);
 // 松手后靠到较近的一边
 CGRect XRSSettledFrame(CGRect f, XRSBounds b);
-// 键盘弹出时上移到刚好不被挡住。最多移到 top，放不下时底部仍会被挡一部分
-CGRect XRSFrameAvoidingKeyboard(CGRect f, XRSBounds b, CGFloat keyboardTop);
+// 接在小窗下沿的键盘。小窗靠左时两者左边对齐，靠右时右边对齐，中间按比例过渡，
+// 这样键盘不出屏幕，小窗也始终在键盘的宽度以内
+CGRect XRSFrameUnderCard(CGRect card, CGSize size, XRSBounds b);
+// 可拖动面板（悬浮键盘）的位置。place 是在可放范围里的比例：x 0 靠左、1 靠右，y 0 最高、1 最低，
+// 这样键盘高度或大小变了，仍然贴着原来的那一边
+CGRect XRSPanelFrame(CGSize size, CGPoint place, XRSBounds b);
+CGPoint XRSPanelPlace(CGRect f, XRSBounds b);
+// 小窗让开面板：不重叠就不动，否则移到上方或下方，都放不下时选挡得少的一边
+CGRect XRSFrameAvoidingPanel(CGRect f, XRSBounds b, CGRect panel);
+// 键盘在时 App 画面可见部分的高度：整个画面（含顶部 topInset）不低于键盘上沿，且不小于 min
+CGFloat XRSContentHeightAboveKeyboard(CGFloat height, CGFloat topInset, CGFloat keyboardTop, CGFloat min);

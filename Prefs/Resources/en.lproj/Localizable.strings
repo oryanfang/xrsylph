@@ -5,6 +5,12 @@
 "高度" = "Height";
 "拖动小窗底部的角可以缩放。打开后，每个应用分别保留上次的大小，不使用默认大小。" = "Drag a bottom corner of the window to resize it. When this is on, each app keeps its last size instead of using the default.";
 "记住每个应用的大小" = "Remember Size for Each App";
+"键盘" = "Keyboard";
+"键盘样式" = "Keyboard Style";
+"悬浮" = "Floating";
+"拼接" = "Attached";
+"原生" = "Native";
+"悬浮：键盘缩小，可以拖动和缩放。拼接：键盘缩小，接在小窗下方，跟着小窗移动。原生：系统大小，固定在屏幕底部。下次弹出键盘时生效。" = "Floating: a smaller keyboard you can move and resize. Attached: a smaller keyboard joined to the bottom of the window, moving with it. Native: system size, fixed at the bottom of the screen. Takes effect the next time the keyboard appears.";
 "关于" = "About";
 "只在 iOS 17.3.1 上测试过。" = "Only tested on iOS 17.3.1.";
 "版本" = "Version";

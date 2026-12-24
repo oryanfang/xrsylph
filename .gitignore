@@ -15,3 +15,5 @@ docs/archive.md
 docs/icon-drafts/
 Tweak/XRSProbe*.m
 .claude/
+# 测试用的桌面图标（只留本地）
+tools/opener/

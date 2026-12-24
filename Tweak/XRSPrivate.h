@@ -14,6 +14,7 @@
 
 @interface UIMutableScenePresentationContext : NSObject
 @property (nonatomic) NSUInteger appearanceStyle;
+@property (nonatomic) NSUInteger presentedLayerTypes;     // 每一类占一位：1 << type
 @end
 
 @interface _UIScenePresenter : NSObject
@@ -28,12 +29,32 @@
 - (_UIScenePresenter *)createPresenterWithIdentifier:(NSString *)identifier priority:(NSInteger)priority;
 @end
 
+@interface FBSceneLayer : NSObject
+@property (nonatomic, readonly) NSInteger type;      // 1 普通画面，3 键盘，4 转发的键盘
+@end
+
+@interface FBSceneLayerManager : NSObject
+- (id)layers;
+- (void)addObserver:(id)observer;       // 层有增减时回调 sceneLayerManagerDidUpdateLayers:
+- (void)removeObserver:(id)observer;
+@end
+
 @interface FBScene : NSObject
 @property (nonatomic, readonly) BOOL isValid;
 @property (nonatomic, readonly) NSString *identifier;
 - (UIMutableApplicationSceneSettings *)settings;     // 实际是不可变版本，只读
 - (UIScenePresentationManager *)uiPresentationManager;
+- (FBSceneLayerManager *)layerManager;
 - (void)updateSettingsWithBlock:(void (^)(UIMutableApplicationSceneSettings *settings))block;
+@end
+
+@interface FBSceneManager : NSObject
++ (FBScene *)keyboardScene;     // 所有 App 共用的键盘画面，整屏大小
+@end
+
+@interface NSObject (XRSKeyboardArbiter)
++ (id)automaticKeyboardArbiterClient;       // UIKeyboardSceneDelegate
+- (BOOL)keyboardVisible;                    // 返回的对象有两种类，都有这个方法
 @end
 
 @interface SBApplication : NSObject
