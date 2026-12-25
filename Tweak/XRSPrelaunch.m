@@ -23,8 +23,9 @@
 - (SBApplication *)nowPlayingApplication;
 @end
 
-// 点横幅全屏打开时，横幅先消失、App 后进前台，等一会儿再判断要不要结束
-static const double kXRSFinishDelay = 2;
+// 横幅消失后等这么久再结束：连着来的消息共用一次启动，不用反复启动又结束。
+// 点横幅全屏打开时，横幅先消失、App 后进前台，也靠这段时间错开
+static const double kXRSFinishDelay = 10;
 // App 启动要多久不一定，每隔一会儿查一次进程号
 static const double kXRSPidInterval = 0.5;
 static const int kXRSPidTries = 10;

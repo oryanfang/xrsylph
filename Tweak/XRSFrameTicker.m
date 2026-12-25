@@ -7,7 +7,8 @@
 @end
 
 void XRSRequestFrameRate(CADisplayLink *link) {
-    if (XRSPrefs.shared.frameRate == 60) {
+    NSInteger rate = XRSPrefs.shared.frameRate ?: UIScreen.mainScreen.maximumFramesPerSecond;
+    if (rate < 120) {
         link.preferredFrameRateRange = CAFrameRateRangeMake(60, 60, 60);
         return;
     }
@@ -21,7 +22,7 @@ void XRSRequestFrameRate(CADisplayLink *link) {
     void (^_step)(CFTimeInterval);
 #if XRS_DEBUG
     NSString *_name;
-    CFTimeInterval _last, _time, _worst;
+    CFTimeInterval _last, _time, _worst, _worstAt;
     int _frames;
 #endif
 }
@@ -49,7 +50,10 @@ void XRSRequestFrameRate(CADisplayLink *link) {
         CFTimeInterval gap = link.timestamp - _last;
         _frames++;
         _time += gap;
-        _worst = MAX(_worst, gap);
+        if (gap > _worst) {
+            _worst = gap;
+            _worstAt = _time - gap;
+        }
     }
     _last = link.timestamp;
 #endif
@@ -59,7 +63,7 @@ void XRSRequestFrameRate(CADisplayLink *link) {
 - (void)stop {
     if (!_link) return;
 #if XRS_DEBUG
-    if (_frames) XRSDebugLog(@"[window] frames %@ fps=%.0f worst=%.1fms n=%d", _name, _frames / _time, _worst * 1000, _frames);
+    if (_frames) XRSDebugLog(@"[window] frames %@ fps=%.0f worst=%.1fms at=%.0fms n=%d", _name, _frames / _time, _worst * 1000, _worstAt * 1000, _frames);
 #endif
     [_link invalidate];
     _link = nil;

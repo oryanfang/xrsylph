@@ -126,7 +126,7 @@
 			<key>cell</key>
 			<string>PSGroupCell</string>
 			<key>footerText</key>
-			<string>拖动通知横幅和小窗时的刷新率，下次拖动时生效。120 Hz 需要机型支持，低电量模式下仍为 60 Hz。</string>
+			<string>拖动通知横幅和小窗时的刷新率，下次拖动时生效。支持 ProMotion 的机型默认 120 Hz，其他机型默认 60 Hz。低电量模式下始终为 60 Hz。</string>
 		</dict>
 		<dict>
 			<key>cell</key>

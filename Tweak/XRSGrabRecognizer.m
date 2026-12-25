@@ -1,4 +1,5 @@
 #import "XRSGrabRecognizer.h"
+#import "XRSDebug.h"
 #import <UIKit/UIGestureRecognizerSubclass.h>
 
 @interface _UISystemGestureManager : NSObject
@@ -56,6 +57,8 @@ static const NSTimeInterval kStopped = 0.09;        // 松手前停过这么久�
     if (self.held) self.held(held);
 }
 
+- (BOOL)onEdge { return _startZone == XRSGrabLeftEdge || _startZone == XRSGrabRightEdge || _startZone == XRSGrabBottomEdge; }
+
 - (void)giveUp {
     [self setIsHeld:NO];
     self.state = UIGestureRecognizerStateFailed;
@@ -81,8 +84,8 @@ static const NSTimeInterval kStopped = 0.09;        // 松手前停过这么久�
     _start = _point = p;
     _startTime = _movedAt = touch.timestamp;
     _velocityX = 0;
-    _kind = _startZone == XRSGrabSide || _startZone == XRSGrabBottom ? XRSGrabPull : XRSGrabMove;
-    if (_kind == XRSGrabPull) return;
+    _kind = XRSGrabMove;
+    if ([self onEdge] && self.startsOutside) return;        // 外侧停着不动时仍归主 App
     BOOL grows = _startZone == XRSGrabDirect;
     if (grows && !self.growsOnHold) return;
     NSUInteger count = ++_count;
@@ -110,7 +113,22 @@ static const NSTimeInterval kStopped = 0.09;        // 松手前停过这么久�
         self.state = UIGestureRecognizerStateChanged;
         return;
     }
-    CGFloat moved = hypot(p.x - _start.x, p.y - _start.y);
+    CGFloat dx = p.x - _start.x, dy = p.y - _start.y, moved = hypot(dx, dy);
+    if ([self onEdge]) {
+        if (moved <= kStart) return;
+        CGFloat out = _startZone == XRSGrabBottomEdge ? dy : _startZone == XRSGrabLeftEdge ? -dx : dx;
+        CGFloat across = _startZone == XRSGrabBottomEdge ? fabs(dx) : fabs(dy);
+        BOOL pushes = self.startsOutside && _startZone != XRSGrabBottomEdge && fabs(dx) > fabs(dy);
+        if (out > across * 0.8) _kind = XRSGrabPull;
+        else if (!pushes && !_isHeld) {
+            XRSDebugLog(@"[window] edge zone=%ld outside=%d left to app, moved %.0f,%.0f", (long)_startZone, self.startsOutside, dx, dy);
+            [self giveUp];
+            return;
+        }
+        _count++;
+        self.state = UIGestureRecognizerStateBegan;
+        return;
+    }
     if (_startZone == XRSGrabHold && !_isHeld) {
         if (moved > kStill) [self giveUp];
     } else if (moved > kStart) {

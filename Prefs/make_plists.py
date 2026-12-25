@@ -33,7 +33,7 @@ def presets(key, values, titles, default):
 def choice(label, key, values, titles, default):
     return pref({"cell": "PSLinkListCell", "detail": "PSListItemsController", "label": label, "validValues": values, "validTitles": titles}, key, default)
 
-# 某个开关打开后才显示
+# 某个开关打开后才显示，键名前加「!」表示关闭时才显示
 def requires(key, item):
     item["xrsRequires"] = key
     return item
@@ -57,7 +57,7 @@ PAGES = {
         {"cell": "PSLinkCell", "label": "手势", "detail": "XRSSubListController", "plistName": "Gestures"},
         group("键盘", "悬浮：键盘缩小，可以拖动和缩放。拼接：键盘缩小，接在小窗下方，跟着小窗移动。原生：系统大小，固定在屏幕底部。下次弹出键盘时生效。"),
         choice("键盘样式", "keyboardStyle", [0, 1, 2], ["悬浮", "拼接", "原生"], 0),
-        group(None, "拖动通知横幅和小窗时的刷新率，下次拖动时生效。120 Hz 需要机型支持，低电量模式下仍为 60 Hz。"),
+        group(None, "拖动通知横幅和小窗时的刷新率，下次拖动时生效。支持 ProMotion 的机型默认 120 Hz，其他机型默认 60 Hz。低电量模式下始终为 60 Hz。"),
         choice("刷新率", "frameRate", [60, 120], ["60 Hz", "120 Hz"], 120),
         group("通知 · 测试版", "长按所选应用的通知横幅，拖到屏幕左侧或右侧松手，在小窗中打开这条消息。下拉展开通知不受影响。"),
         switch("长按通知打开小窗", "bannerBall", False),
@@ -68,15 +68,22 @@ PAGES = {
         {"cell": "PSLinkCell", "label": "高级", "detail": "XRSSubListController", "plistName": "Advanced"},
         {"cell": "PSLinkCell", "label": "关于", "detail": "XRSSubListController", "plistName": "About"},
     ]),
+    # 每类默认只能选一种，打开高级里的「允许多个手势」后换成各自的开关
     "Gestures": ("手势", [
-        group("移动和关闭", "按住小窗拖动可以移动位置，标题栏可以直接拖动。推出屏幕左侧或右侧，或用力向外甩，关闭小窗。底部输入栏不能用来拖动。"),
-        switch("双击标题栏关闭", "doubleTapClose", True),
-        group("全屏", "拉动边缘：从小窗外侧按住靠屏幕中间的一边或下边，向外拉。按住标题栏：按住不动，小窗逐渐变大。振动后松手进入全屏，提前松手恢复原状。"),
-        switch("拉动边缘", "pullFull", True),
-        switch("按住标题栏", "holdFull", True),
+        group("移动", "按住小窗任意位置后拖动。标题栏可以直接拖动。底部输入栏不能用来拖动。"),
+        group("关闭", "推出屏幕侧边：把小窗推出屏幕左侧或右侧，或用力向外甩。双击标题栏：在标题栏中间快速点两下。"),
+        requires("!multiGestures", choice("关闭手势", "closeGesture", [0, 1], ["推出屏幕侧边", "双击标题栏"], 0)),
+        requires("multiGestures", switch("推出屏幕侧边", "pushClose", True)),
+        requires("multiGestures", switch("双击标题栏", "doubleTapClose", True)),
+        group("全屏", "拉动边缘：按住小窗靠屏幕中间的一边或下边，向外拉。按住标题栏：按住不动，小窗逐渐变大。振动后松手进入全屏，提前松手恢复原状。"),
+        requires("!multiGestures", choice("全屏手势", "fullGesture", [0, 1], ["拉动边缘", "按住标题栏"], 0)),
+        requires("multiGestures", switch("拉动边缘", "pullFull", True)),
+        requires("multiGestures", switch("按住标题栏", "holdFull", True)),
     ]),
     # 自定义大小和拖角缩放有意放得深，首页不提：保留功能，但不引导使用
     "Advanced": ("高级", [
+        group(None, "打开后，「手势」中的关闭和全屏可以同时使用多种手势。"),
+        switch("允许多个手势", "multiGestures", False),
         group(),
         switch("自定义大小", "customSize", False),
         requires("customSize", group()),
@@ -116,14 +123,20 @@ EN = {
         "Launches the app in the background when a notification arrives so the window opens faster. If no window is opened before the banner disappears, the app launched this way is closed. Uses more battery.",
     "提前启动应用": "Launch Apps Early",
     "刷新率": "Refresh Rate",
-    "拖动通知横幅和小窗时的刷新率，下次拖动时生效。120 Hz 需要机型支持，低电量模式下仍为 60 Hz。":
-        "Refresh rate while dragging notification banners and the window. Takes effect on the next drag. 120 Hz requires a supported device and falls back to 60 Hz in Low Power Mode.",
-    "手势": "Gestures", "移动和关闭": "Move and Close", "全屏": "Full Screen",
-    "双击标题栏关闭": "Double-Tap Title Bar to Close", "拉动边缘": "Pull an Edge", "按住标题栏": "Hold the Title Bar",
-    "按住小窗拖动可以移动位置，标题栏可以直接拖动。推出屏幕左侧或右侧，或用力向外甩，关闭小窗。底部输入栏不能用来拖动。":
-        "Touch and hold the window, then drag to move it. The title bar can be dragged right away. Push the window off the left or right side of the screen, or flick it outward, to close it. The input bar at the bottom cannot be used for dragging.",
-    "拉动边缘：从小窗外侧按住靠屏幕中间的一边或下边，向外拉。按住标题栏：按住不动，小窗逐渐变大。振动后松手进入全屏，提前松手恢复原状。":
-        "Pull an edge: touch just outside the window, on the side facing the middle of the screen or below it, and pull outward. Hold the title bar: keep your finger still and the window grows. Release after the vibration to go full screen, or earlier to return to the original size.",
+    "拖动通知横幅和小窗时的刷新率，下次拖动时生效。支持 ProMotion 的机型默认 120 Hz，其他机型默认 60 Hz。低电量模式下始终为 60 Hz。":
+        "Refresh rate while dragging notification banners and the window. Takes effect on the next drag. Defaults to 120 Hz on devices with ProMotion and 60 Hz on others. Always 60 Hz in Low Power Mode.",
+    "手势": "Gestures", "关闭": "Close", "移动": "Move", "全屏": "Full Screen",
+    "关闭手势": "Close Gesture", "全屏手势": "Full Screen Gesture",
+    "推出屏幕侧边": "Push Off Screen", "双击标题栏": "Double-Tap Title Bar", "拉动边缘": "Pull an Edge", "按住标题栏": "Hold Title Bar",
+    "允许多个手势": "Allow Multiple Gestures",
+    "按住小窗任意位置后拖动。标题栏可以直接拖动。底部输入栏不能用来拖动。":
+        "Touch and hold anywhere on the window, then drag. The title bar can be dragged right away. The input bar at the bottom cannot be used for dragging.",
+    "推出屏幕侧边：把小窗推出屏幕左侧或右侧，或用力向外甩。双击标题栏：在标题栏中间快速点两下。":
+        "Push Off Screen: push the window off the left or right side of the screen, or flick it outward. Double-Tap Title Bar: tap twice quickly in the middle of the title bar.",
+    "拉动边缘：按住小窗靠屏幕中间的一边或下边，向外拉。按住标题栏：按住不动，小窗逐渐变大。振动后松手进入全屏，提前松手恢复原状。":
+        "Pull an Edge: touch the edge facing the middle of the screen, or the bottom edge, and pull outward. Hold Title Bar: keep your finger still and the window grows. Release after the vibration to go full screen, or earlier to return to the original size.",
+    "打开后，「手势」中的关闭和全屏可以同时使用多种手势。":
+        "When on, more than one close or full screen gesture can be used at the same time in Gestures.",
     "启用悬浮窗": "Enable Floating Window",
     "小窗大小": "Window Size", "自定义大小": "Custom Size",
     "迷你": "Mini", "小": "Small", "中": "Medium", "大": "Large",

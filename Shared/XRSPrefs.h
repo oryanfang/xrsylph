@@ -21,10 +21,14 @@
 #define kXRSBoot @"boot"                    // 连续崩溃保护的状态，见 XRSBootGuard
 #define kXRSBannerBall @"bannerBall"        // 测试版：长按横幅拖出小窗，默认关
 #define kXRSPrelaunch @"prelaunch"          // 来消息时提前在后台启动，默认开；只在长按横幅功能打开时生效
-#define kXRSPullFull @"pullFull"            // 拉小窗的边放大成全屏
-#define kXRSHoldFull @"holdFull"            // 按住标题栏放大成全屏
+#define kXRSMultiGestures @"multiGestures"  // 默认每类手势只选一种，打开后可以同时用几种
+#define kXRSCloseGesture @"closeGesture"    // 单选：0 推出屏幕侧边，1 双击标题栏
+#define kXRSFullGesture @"fullGesture"      // 单选：0 拉动边缘，1 按住标题栏
+#define kXRSPushClose @"pushClose"          // 以下是多选时各自的开关
 #define kXRSDoubleTapClose @"doubleTapClose"
-#define kXRSFrameRate @"frameRate"          // 拖动和动画的刷新率，60 或 120
+#define kXRSPullFull @"pullFull"
+#define kXRSHoldFull @"holdFull"
+#define kXRSFrameRate @"frameRate"          // 拖动和动画的刷新率，60 或 120；没选过时看屏幕支持多少
 #define kXRSApps @"apps"                    // 白名单，包名数组
 #define kXRSLanguage @"prefsLanguage"       // 0 跟随系统，1 中文，2 英文
 
@@ -52,7 +56,10 @@ typedef NS_ENUM(NSInteger, XRSKeyboardStyle) {
 @property (nonatomic, readonly) CGPoint keyboardPlace;
 @property (nonatomic, readonly) BOOL bannerBall;
 @property (nonatomic, readonly) BOOL prelaunch;
-@property (nonatomic, readonly) NSInteger frameRate;
+@property (nonatomic, readonly) NSInteger frameRate;       // 0 表示没选过
+@property (nonatomic, readonly) BOOL multiGestures;
+// 单选和多选都已经算进去，直接用
+@property (nonatomic, readonly) BOOL pushClose;
 @property (nonatomic, readonly) BOOL pullFull;
 @property (nonatomic, readonly) BOOL holdFull;
 @property (nonatomic, readonly) BOOL doubleTapClose;

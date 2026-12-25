@@ -9,6 +9,26 @@
 		<dict>
 			<key>cell</key>
 			<string>PSGroupCell</string>
+			<key>footerText</key>
+			<string>打开后，「手势」中的关闭和全屏可以同时使用多种手势。</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>label</key>
+			<string>允许多个手势</string>
+			<key>key</key>
+			<string>multiGestures</string>
+			<key>default</key>
+			<false/>
+			<key>defaults</key>
+			<string>com.xyrith.xrsylph</string>
+			<key>PostNotification</key>
+			<string>com.xyrith.xrsylph/prefschanged</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
 		</dict>
 		<dict>
 			<key>cell</key>

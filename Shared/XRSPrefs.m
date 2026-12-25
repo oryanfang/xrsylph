@@ -35,10 +35,20 @@ static CFStringRef const kDomain = (__bridge CFStringRef)XRS_DOMAIN;
 - (BOOL)dragResize { return self.customSize && [self numberForKey:kXRSDragResize fallback:@NO].boolValue; }
 - (BOOL)bannerBall { return self.enabled && [self numberForKey:kXRSBannerBall fallback:@NO].boolValue; }
 - (BOOL)prelaunch { return [self numberForKey:kXRSPrelaunch fallback:@YES].boolValue; }
-- (NSInteger)frameRate { return [self numberForKey:kXRSFrameRate fallback:@120].integerValue == 60 ? 60 : 120; }
-- (BOOL)pullFull { return [self numberForKey:kXRSPullFull fallback:@YES].boolValue; }
-- (BOOL)holdFull { return [self numberForKey:kXRSHoldFull fallback:@YES].boolValue; }
-- (BOOL)doubleTapClose { return [self numberForKey:kXRSDoubleTapClose fallback:@YES].boolValue; }
+- (NSInteger)frameRate {
+    NSInteger v = [self numberForKey:kXRSFrameRate fallback:@0].integerValue;
+    return v == 60 || v == 120 ? v : 0;
+}
+- (BOOL)multiGestures { return [self numberForKey:kXRSMultiGestures fallback:@NO].boolValue; }
+- (BOOL)usesGesture:(NSString *)key choice:(NSString *)choice index:(NSInteger)index {
+    if (self.multiGestures) return [self numberForKey:key fallback:@YES].boolValue;
+    NSInteger v = [self numberForKey:choice fallback:@0].integerValue;
+    return (v == 1 ? 1 : 0) == index;
+}
+- (BOOL)pushClose { return [self usesGesture:kXRSPushClose choice:kXRSCloseGesture index:0]; }
+- (BOOL)doubleTapClose { return [self usesGesture:kXRSDoubleTapClose choice:kXRSCloseGesture index:1]; }
+- (BOOL)pullFull { return [self usesGesture:kXRSPullFull choice:kXRSFullGesture index:0]; }
+- (BOOL)holdFull { return [self usesGesture:kXRSHoldFull choice:kXRSFullGesture index:1]; }
 - (NSArray *)apps {
     id v = self.values[kXRSApps];
     return [v isKindOfClass:NSArray.class] ? v : @[];

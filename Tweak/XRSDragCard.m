@@ -11,10 +11,6 @@ UIImage *XRSAppIcon(NSString *bundleID) {
     return [UIImage _applicationIconImageForBundleIdentifier:bundleID format:2 scale:UIScreen.mainScreen.scale];
 }
 
-@interface CADisplayLink (XRSPrivate)
-- (void)setHighFrameRateReason:(uint32_t)reason;
-@end
-
 #if XRS_DEBUG
 int XRSDebugFrameRateMode = 2;      // 对比用：0 系统默认，1 只申请 120，2 再附上理由
 #endif

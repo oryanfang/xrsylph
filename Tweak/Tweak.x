@@ -26,7 +26,12 @@
         // 后台启动（包括打开小窗时自己发起的）也会经过这里，不是要全屏打开
         BOOL background = [context respondsToSelector:@selector(isBackground)] && [context isBackground];
         XRSDebugLog(@"[window] transition background=%d label=%@", background, [request respondsToSelector:@selector(eventLabel)] ? request.eventLabel : nil);
-        if (!background) [c handOffToSystem];
+        if (!background) {
+            [c handOffToSystem];
+            BOOL done = %orig;
+            XRSDebugTimeMark(@"system transition");
+            return done;
+        }
     }
     return %orig;
 }
@@ -181,6 +186,7 @@ static void XRSStart(void) {
     XRSStartCommandWatcher();
 #endif
     XRSDebugLog(@"xrsylph loaded");
+    dispatch_async(dispatch_get_main_queue(), ^{ XRSDebugLog(@"[window] screen max fps=%ld chosen=%ld", (long)UIScreen.mainScreen.maximumFramesPerSecond, (long)XRSPrefs.shared.frameRate); });
 }
 
 %ctor {

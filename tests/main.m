@@ -158,11 +158,19 @@ int main(void) {
     [p setValuesForTesting:@{}];
     CHECK(p.enabled && !p.dragResize);
     CHECK(!p.bannerBall && p.prelaunch && p.apps.count == 0);
-    CHECK(p.pullFull && p.holdFull && p.doubleTapClose && p.frameRate == 120);
+    CHECK(p.frameRate == 0);
+    // 手势默认单选，关闭和全屏各一种；打开多选后按各自的开关
+    CHECK(!p.multiGestures && p.pushClose && !p.doubleTapClose && p.pullFull && !p.holdFull);
+    [p setValuesForTesting:@{kXRSCloseGesture: @1, kXRSFullGesture: @1, kXRSPullFull: @YES}];
+    CHECK(!p.pushClose && p.doubleTapClose && !p.pullFull && p.holdFull);
+    [p setValuesForTesting:@{kXRSMultiGestures: @YES, kXRSFullGesture: @1, kXRSDoubleTapClose: @NO}];
+    CHECK(p.pushClose && !p.doubleTapClose && p.pullFull && p.holdFull);
     [p setValuesForTesting:@{kXRSFrameRate: @60}];
     CHECK(p.frameRate == 60);
-    [p setValuesForTesting:@{kXRSFrameRate: @90}];
+    [p setValuesForTesting:@{kXRSFrameRate: @120}];
     CHECK(p.frameRate == 120);
+    [p setValuesForTesting:@{kXRSFrameRate: @90}];
+    CHECK(p.frameRate == 0);
     [p setValuesForTesting:@{}];
     [p setValuesForTesting:@{kXRSEnabled: @NO, kXRSBannerBall: @YES, kXRSApps: @"x"}];
     CHECK(!p.bannerBall && p.apps.count == 0);      // 总开关关掉时，横幅功能也关

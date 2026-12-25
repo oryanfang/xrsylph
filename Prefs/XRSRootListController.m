@@ -14,13 +14,23 @@
 
 - (NSString *)plistName { return [self.specifier propertyForKey:@"plistName"]; }
 
+// 前面加「!」表示关闭时才显示
+- (BOOL)meets:(NSString *)requires {
+    BOOL negated = [requires hasPrefix:@"!"];
+    NSString *key = negated ? [requires substringFromIndex:1] : requires;
+    BOOL on = [key isEqualToString:kXRSCustomSize] ? XRSPrefs.shared.customSize : [key isEqualToString:kXRSMultiGestures] && XRSPrefs.shared.multiGestures;
+    return on != negated;
+}
+
 - (NSArray *)specifiers {
     if (_specifiers) return _specifiers;
     [XRSPrefs.shared reload];
     NSMutableArray *list = [[self loadSpecifiersFromPlistName:[self plistName] target:self] mutableCopy];
     for (PSSpecifier *s in [list copy]) {
+        // 没选过刷新率时，显示的默认值要和插件实际用的一致
+        if ([[s propertyForKey:@"key"] isEqualToString:kXRSFrameRate]) [s setProperty:UIScreen.mainScreen.maximumFramesPerSecond >= 120 ? @120 : @60 forKey:@"default"];
         NSString *requires = [s propertyForKey:@"xrsRequires"];
-        if ([requires isEqualToString:kXRSCustomSize] && !XRSPrefs.shared.customSize) {
+        if (requires && ![self meets:requires]) {
             [list removeObject:s];
             continue;
         }
@@ -43,8 +53,8 @@
     [super setPreferenceValue:value specifier:specifier];
     [XRSPrefs.shared reload];
     NSString *key = [specifier propertyForKey:@"key"];
-    if (![key isEqualToString:kXRSLanguage] && ![key isEqualToString:kXRSCustomSize]) return;
-    // 语言影响每一页的文字，自定义大小影响首页的示意图和档位，已经打开的页都要重排
+    if (![@[kXRSLanguage, kXRSCustomSize, kXRSMultiGestures] containsObject:key]) return;
+    // 语言影响每一页的文字，自定义大小影响首页的示意图和档位，多个手势影响「手势」页，已经打开的页都要重排
     for (UIViewController *vc in self.navigationController.viewControllers)
         if ([vc isKindOfClass:XRSSubListController.class]) [(XRSSubListController *)vc reloadSpecifiers];
 }

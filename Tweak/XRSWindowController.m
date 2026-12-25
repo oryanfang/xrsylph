@@ -12,7 +12,8 @@
 
 // App 标题栏上方多露出来的一条。露的是 App 自己画在状态栏后面的底色，和标题栏是一体的，圆角也不会切到标题栏
 static const CGFloat kXRSHead = 8;
-static const CGFloat kXRSPullEdge = 20;                             // 小窗外侧这么宽，按住往外拉是放大；点击仍归主 App
+// 拉边的范围：边线外侧和内侧各这么宽。手指盖住边线时，落点里外都有可能；只有真的往外拉才算
+static const CGFloat kXRSPullOutside = 24, kXRSPullInside = 14, kXRSPullInsideBottom = 10;
 static const CGFloat kXRSGrabAbove = 20;                            // 小窗上方也能按住拖，不用对得很准
 static const CGFloat kXRSTitleBar = 44, kXRSTitleBarMin = 22;       // 一拖就走的部分；前一个是 App 里的尺寸，要乘缩放
 static const CGFloat kXRSInputBar = 60, kXRSInputBarMin = 24;       // 底部输入栏留给 App：按住说话、移动光标都是按住再滑
@@ -676,7 +677,10 @@ static void XRSDumpViews(UIView *v, int depth, NSMutableString *out) {
     NSUInteger generation = _generation;
     _grab.zone = ^XRSGrabZone(CGPoint p) {
         XRSWindowController *c = weakSelf;
-        if (c) c->_grab.growsOnHold = XRSPrefs.shared.holdFull;      // 小窗开着时改设置也马上生效
+        if (c) {
+            c->_grab.growsOnHold = XRSPrefs.shared.holdFull;        // 小窗开着时改设置也马上生效
+            c->_grab.startsOutside = !CGRectContainsPoint(c->_card.frame, p);
+        }
         return [c grabZoneAt:p];
     };
     _grab.acceptsDoubleTap = ^BOOL(CGPoint p) {
@@ -732,13 +736,16 @@ static void XRSDumpViews(UIView *v, int depth, NSMutableString *out) {
     CGRect f = _card.frame;
     CGFloat title = kXRSHead + MAX(kXRSTitleBarMin, kXRSTitleBar * _scale);
     if (CGRectContainsPoint(CGRectMake(f.origin.x, f.origin.y - kXRSGrabAbove, f.size.width, kXRSGrabAbove + title), p)) return XRSGrabDirect;
-    if (CGRectContainsPoint(f, p)) return p.y < CGRectGetMaxY(f) - MAX(kXRSInputBarMin, kXRSInputBar * _scale) ? XRSGrabHold : XRSGrabNone;
-    if (!XRSPrefs.shared.pullFull) return XRSGrabNone;
-    BOOL left = CGRectGetMidX(f) < _fullSize.width / 2;
-    if (CGRectContainsPoint(CGRectMake(left ? CGRectGetMaxX(f) : f.origin.x - kXRSPullEdge, f.origin.y, kXRSPullEdge, f.size.height), p)) return XRSGrabSide;
-    // 最底下留给回主屏幕的手势
-    if (CGRectContainsPoint(CGRectMake(f.origin.x, CGRectGetMaxY(f), f.size.width, kXRSPullEdge), p) && p.y < _fullSize.height - 30) return XRSGrabBottom;
-    return XRSGrabNone;
+    if (XRSPrefs.shared.pullFull) {
+        BOOL left = CGRectGetMidX(f) < _fullSize.width / 2;
+        CGFloat x = left ? CGRectGetMaxX(f) - kXRSPullInside : f.origin.x - kXRSPullOutside, width = kXRSPullInside + kXRSPullOutside;
+        if (CGRectContainsPoint(CGRectMake(x, f.origin.y, width, f.size.height), p)) return left ? XRSGrabRightEdge : XRSGrabLeftEdge;
+        // 最底下留给回主屏幕的手势
+        CGRect bottom = CGRectMake(f.origin.x, CGRectGetMaxY(f) - kXRSPullInsideBottom, f.size.width, kXRSPullInsideBottom + kXRSPullOutside);
+        if (CGRectContainsPoint(bottom, p) && p.y < _fullSize.height - 30) return XRSGrabBottomEdge;
+    }
+    if (!CGRectContainsPoint(f, p)) return XRSGrabNone;
+    return p.y < CGRectGetMaxY(f) - MAX(kXRSInputBarMin, kXRSInputBar * _scale) ? XRSGrabHold : XRSGrabNone;
 }
 
 - (void)grabbed:(XRSGrabRecognizer *)grab {
@@ -747,7 +754,7 @@ static void XRSDumpViews(UIView *v, int depth, NSMutableString *out) {
     BOOL cancelled = grab.state == UIGestureRecognizerStateCancelled;
     switch (grab.state) {
         case UIGestureRecognizerStateBegan:
-            XRSDebugLog(@"[window] grab began kind=%ld zone=%ld", (long)grab.kind, (long)grab.startZone);
+            XRSDebugLog(@"[window] grab began kind=%ld zone=%ld outside=%d", (long)grab.kind, (long)grab.startZone, grab.startsOutside);
             _grabPoint = p;
             _grabKind = grab.kind;
             if (_grabKind == XRSGrabMove) [self dragBegan];
@@ -762,7 +769,7 @@ static void XRSDumpViews(UIView *v, int depth, NSMutableString *out) {
             }
             if (_grabKind == XRSGrabMove) [self dragBy:CGPointMake(p.x - _grabPoint.x, p.y - _grabPoint.y)];
             else if (_grabKind == XRSGrabPull) {
-                BOOL bottom = grab.startZone == XRSGrabBottom, left = CGRectGetMidX(_dragFrame) < _fullSize.width / 2;
+                BOOL bottom = grab.startZone == XRSGrabBottomEdge, left = grab.startZone == XRSGrabRightEdge;
                 CGFloat distance = bottom ? p.y - grab.start.y : (p.x - grab.start.x) * (left ? 1 : -1);
                 [self setGrow:XRSGrowForPull(_dragFrame, distance, bottom, [self screenBounds])];
             }
@@ -881,7 +888,7 @@ static BOOL XRSPanEnded(UIPanGestureRecognizer *pan) {
     if (!_moved) return;
     _moved = NO;
     if (_grabKind == XRSGrabMove) {
-        [self showPushed:XRSPushedOut(_dragFrame, [self bounds]) at:_dragFrame];
+        [self showPushed:XRSPrefs.shared.pushClose ? XRSPushedOut(_dragFrame, [self bounds]) : 0 at:_dragFrame];
         return;
     }
     [self showPushed:0 at:_dragFrame];
@@ -912,7 +919,7 @@ static BOOL XRSPanEnded(UIPanGestureRecognizer *pan) {
 
 - (void)dragEnded:(CGFloat)velocityX cancelled:(BOOL)cancelled {
     [self finishTicker];
-    if (!cancelled && XRSPushCloses(_dragFrame, velocityX, [self bounds])) [self closeSliding];
+    if (!cancelled && XRSPrefs.shared.pushClose && XRSPushCloses(_dragFrame, velocityX, [self bounds])) [self closeSliding];
     else [self settle:_dragFrame];
 }
 
@@ -942,8 +949,10 @@ static BOOL XRSPanEnded(UIPanGestureRecognizer *pan) {
 
 - (void)growFullScreen {
     _goingFull = YES;
+    XRSDebugTimeBegin(@"full");
     [XRSFrameTicker keepHighFor:0.6 name:@"full"];
     [self goFullScreen];
+    XRSDebugTimeMark(@"launch returned");
     // 系统没有打开时，小窗不能停在放大的样子
     NSUInteger generation = _generation;
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 1.5 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
@@ -1442,10 +1451,17 @@ static BOOL XRSPanEnded(UIPanGestureRecognizer *pan) {
     if (!_bundleID || _launching) return;
     XRSDebugLog(@"[window] hand off %@", _bundleID);
     FBScene *scene = _scene;
+    XRSDebugTimeMark(@"hand off");
     [self animateSnapshotAway];
+    XRSDebugTimeMark(@"snapshot");
+    // 先把动画交给渲染进程：后面撤小窗、打开 App 会占住主线程，不提交的话动画要等它们做完才开始
+    [CATransaction flush];
+    XRSDebugTimeMark(@"flush");
     // 键盘的归属留给这个 App：先撤掉的话，全屏后系统不一定会重新交给它
     [self tearDownKeepingFocus:YES];
+    XRSDebugTimeMark(@"tear down");
     [self restoreScene:scene background:NO];
+    XRSDebugTimeMark(@"restore");
     // 不等系统确认，以免拖住打开过程；过一会儿再核对，画面大小不对就补一次
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC / 2), dispatch_get_main_queue(), ^{
         if (!scene.isValid || [self hostsScene:scene]) return;

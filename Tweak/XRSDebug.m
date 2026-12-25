@@ -1,4 +1,5 @@
 #import "XRSDebug.h"
+#import <QuartzCore/QuartzCore.h>
 
 #if XRS_DEBUG
 static dispatch_queue_t XRSLogQueue(void) {
@@ -35,5 +36,25 @@ void XRSDebugLog(NSString *format, ...) {
         [h writeData:data];
         [h closeFile];
     });
+}
+
+static NSMutableString *sTimes;
+static CFTimeInterval sTimeStart, sTimeLast;
+
+void XRSDebugTimeBegin(NSString *name) {
+    NSMutableString *times = [NSMutableString stringWithFormat:@"[window] time %@", name];
+    sTimes = times;
+    sTimeStart = sTimeLast = CACurrentMediaTime();
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC), dispatch_get_main_queue(), ^{
+        XRSDebugLog(@"%@", times);
+        if (sTimes == times) sTimes = nil;
+    });
+}
+
+void XRSDebugTimeMark(NSString *step) {
+    if (!sTimes) return;
+    CFTimeInterval now = CACurrentMediaTime();
+    [sTimes appendFormat:@" | %@ +%.1f @%.1f", step, (now - sTimeLast) * 1000, (now - sTimeStart) * 1000];
+    sTimeLast = now;
 }
 #endif

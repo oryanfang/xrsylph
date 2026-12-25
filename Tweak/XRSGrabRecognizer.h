@@ -5,8 +5,10 @@ typedef NS_ENUM(NSInteger, XRSGrabZone) {
     XRSGrabNone,        // 不归小窗管
     XRSGrabDirect,      // 标题栏：一拖就走
     XRSGrabHold,        // 内容：按住一小会儿再拖，直接滑仍是滑 App 里的内容
-    XRSGrabSide,        // 小窗外侧，靠屏幕中间的一边：往外拉放大
-    XRSGrabBottom,      // 小窗外侧，下边：往下拉放大
+    // 边线里外各一条，往外拉放大。其他方向：外侧横着推是移动小窗，内侧归 App
+    XRSGrabLeftEdge,
+    XRSGrabRightEdge,
+    XRSGrabBottomEdge,
 };
 typedef NS_ENUM(NSInteger, XRSGrabKind) {
     XRSGrabMove,
@@ -21,6 +23,7 @@ typedef NS_ENUM(NSInteger, XRSGrabKind) {
 @property (nonatomic, copy) XRSGrabZone (^zone)(CGPoint point);
 @property (nonatomic, copy) BOOL (^acceptsDoubleTap)(CGPoint point);
 @property (nonatomic, copy) void (^doubleTapped)(void);
+@property (nonatomic) BOOL startsOutside;   // 按在小窗外侧，由 zone 回调设置
 @property (nonatomic) BOOL growsOnHold;     // 按住标题栏不动时放大
 @property (nonatomic, copy) void (^held)(BOOL held);        // 按够时间、可以拖了；没拖就松手时再传 NO
 @property (nonatomic, readonly) XRSGrabKind kind;
