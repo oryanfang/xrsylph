@@ -20,7 +20,7 @@
 			<key>get</key>
 			<string>xrsVersionValue:</string>
 			<key>xrsValue</key>
-			<string>0.2.0</string>
+			<string>0.2.1</string>
 			<key>xrsVersion</key>
 			<true/>
 		</dict>
@@ -97,6 +97,14 @@
 			<string>反馈问题</string>
 			<key>action</key>
 			<string>xrsOpenIssues</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSButtonCell</string>
+			<key>label</key>
+			<string>Discord</string>
+			<key>action</key>
+			<string>xrsOpenDiscord</string>
 		</dict>
 		<dict>
 			<key>cell</key>

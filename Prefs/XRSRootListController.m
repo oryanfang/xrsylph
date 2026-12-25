@@ -12,6 +12,8 @@
 
 // 公开仓库：反馈（Issues）和检查更新（Releases）
 static NSString *const kXRSRepo = @"oryanfang/xrsylph";
+// 经软件源里的跳转页打开，换邀请链接时只改那一页，不用发新版
+static NSString *const kXRSDiscordURL = @"https://oryanfang.github.io/repo/discord/";
 
 // 和 xr 系列其他插件一致：深色圆角底、浅灰细线图形、右上角一颗青绿色的点
 static UIImage *XRSIcon(NSString *symbol) {
@@ -139,6 +141,10 @@ static UIImage *XRSIcon(NSString *symbol) {
         [self reloadSpecifier:s];
         return;
     }
+}
+
+- (void)xrsOpenDiscord {
+    [UIApplication.sharedApplication openURL:[NSURL URLWithString:kXRSDiscordURL] options:@{} completionHandler:nil];
 }
 
 - (void)xrsOpenIssues {

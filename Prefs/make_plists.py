@@ -109,6 +109,7 @@ PAGES = {
         choice("语言", "prefsLanguage", [0, 1, 2], ["跟随系统", "中文", "English"], 0),
         group(),
         button("反馈问题", "xrsOpenIssues"),
+        button("Discord", "xrsOpenDiscord"),
         button("复制问题信息", "xrsCopyInfo"),
         group(),
         button("重置所有设置", "xrsResetAll"),
