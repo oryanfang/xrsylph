@@ -10,7 +10,51 @@
 			<key>cell</key>
 			<string>PSGroupCell</string>
 			<key>footerText</key>
-			<string>打开后，「手势」中的关闭和全屏可以同时使用多种手势。</string>
+			<string>收到通知时在后台启动，打开更快，耗电量会增加。</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>label</key>
+			<string>提前启动应用</string>
+			<key>key</key>
+			<string>prelaunch</string>
+			<key>default</key>
+			<true/>
+			<key>defaults</key>
+			<string>com.xyrith.xrsylph</string>
+			<key>PostNotification</key>
+			<string>com.xyrith.xrsylph/prefschanged</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSLinkListCell</string>
+			<key>detail</key>
+			<string>PSListItemsController</string>
+			<key>label</key>
+			<string>刷新率</string>
+			<key>validValues</key>
+			<array>
+				<integer>60</integer>
+				<integer>120</integer>
+			</array>
+			<key>validTitles</key>
+			<array>
+				<string>60 Hz</string>
+				<string>120 Hz</string>
+			</array>
+			<key>key</key>
+			<string>frameRate</string>
+			<key>default</key>
+			<integer>120</integer>
+			<key>defaults</key>
+			<string>com.xyrith.xrsylph</string>
+			<key>PostNotification</key>
+			<string>com.xyrith.xrsylph/prefschanged</string>
 		</dict>
 		<dict>
 			<key>cell</key>
@@ -25,10 +69,6 @@
 			<string>com.xyrith.xrsylph</string>
 			<key>PostNotification</key>
 			<string>com.xyrith.xrsylph/prefschanged</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSGroupCell</string>
 		</dict>
 		<dict>
 			<key>cell</key>
@@ -47,6 +87,8 @@
 		<dict>
 			<key>cell</key>
 			<string>PSGroupCell</string>
+			<key>footerText</key>
+			<string>高度在下次打开时生效。</string>
 			<key>xrsRequires</key>
 			<string>customSize</string>
 		</dict>
@@ -57,14 +99,6 @@
 			<string>XRSPreviewCell</string>
 			<key>height</key>
 			<integer>236</integer>
-			<key>xrsRequires</key>
-			<string>customSize</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSGroupCell</string>
-			<key>footerText</key>
-			<string>高度在下次打开小窗时生效。</string>
 			<key>xrsRequires</key>
 			<string>customSize</string>
 		</dict>
@@ -113,14 +147,6 @@
 			<string>com.xyrith.xrsylph</string>
 			<key>PostNotification</key>
 			<string>com.xyrith.xrsylph/prefschanged</string>
-			<key>xrsRequires</key>
-			<string>customSize</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSGroupCell</string>
-			<key>footerText</key>
-			<string>每个应用分别记住大小，下次打开小窗时生效。</string>
 			<key>xrsRequires</key>
 			<string>customSize</string>
 		</dict>

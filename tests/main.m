@@ -157,7 +157,9 @@ int main(void) {
     XRSPrefs *p = [XRSPrefs new];
     [p setValuesForTesting:@{}];
     CHECK(p.enabled && !p.dragResize);
-    CHECK(!p.bannerBall && p.prelaunch && p.apps.count == 0);
+    CHECK(p.bannerBall && p.prelaunch && p.apps.count == 0);
+    CHECK(XRSVersionNewer(@"v0.2.0", @"0.0.1") && XRSVersionNewer(@"0.10", @"0.9.9") && XRSVersionNewer(@"1.0.1", @"1.0"));
+    CHECK(!XRSVersionNewer(@"v0.2.0", @"0.2") && !XRSVersionNewer(@"0.2.0", @"0.2.0-1+debug") && !XRSVersionNewer(@"0.1.9", @"0.2"));
     CHECK(p.frameRate == 0);
     // 手势默认单选，关闭和全屏各一种；打开多选后按各自的开关
     CHECK(!p.multiGestures && p.pushClose && !p.doubleTapClose && p.pullFull && !p.holdFull);

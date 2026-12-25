@@ -5,6 +5,7 @@
 #import "XRSDebug.h"
 #import "XRSPrefs.h"
 #import "XRSPrivate.h"
+#import "XRSTryBanner.h"
 #import "XRSWindowController.h"
 
 @interface SBWorkspaceApplicationSceneTransitionContext : NSObject
@@ -182,6 +183,8 @@ static void XRSStart(void) {
     // 锁屏时关掉小窗，不在锁屏上露出聊天内容
     static int token;
     notify_register_dispatch("com.apple.springboard.lockcomplete", &token, dispatch_get_main_queue(), ^(int t) { [XRSWindowController.shared close]; });
+    static int tryToken;
+    notify_register_dispatch(XRS_TRY_BANNER, &tryToken, dispatch_get_main_queue(), ^(int t) { if (XRSPrefs.shared.enabled) XRSShowTryBanner(); });
 #if XRS_DEBUG
     XRSStartCommandWatcher();
 #endif

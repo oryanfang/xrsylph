@@ -33,7 +33,7 @@ static CFStringRef const kDomain = (__bridge CFStringRef)XRS_DOMAIN;
 - (BOOL)enabled { return [self numberForKey:kXRSEnabled fallback:@YES].boolValue; }
 - (BOOL)customSize { return [self numberForKey:kXRSCustomSize fallback:@NO].boolValue; }
 - (BOOL)dragResize { return self.customSize && [self numberForKey:kXRSDragResize fallback:@NO].boolValue; }
-- (BOOL)bannerBall { return self.enabled && [self numberForKey:kXRSBannerBall fallback:@NO].boolValue; }
+- (BOOL)bannerBall { return self.enabled && [self numberForKey:kXRSBannerBall fallback:@YES].boolValue; }
 - (BOOL)prelaunch { return [self numberForKey:kXRSPrelaunch fallback:@YES].boolValue; }
 - (NSInteger)frameRate {
     NSInteger v = [self numberForKey:kXRSFrameRate fallback:@0].integerValue;
@@ -114,4 +114,20 @@ void XRSResetAllPrefs(void) {
     NSArray *keys = CFBridgingRelease(CFPreferencesCopyKeyList(kDomain, kCFPreferencesCurrentUser, kCFPreferencesAnyHost));
     for (NSString *key in keys) CFPreferencesSetAppValue((__bridge CFStringRef)key, NULL, kDomain);
     XRSWritePref(kXRSEnabled, nil, YES);
+}
+
+static NSArray<NSString *> *XRSVersionParts(NSString *version) {
+    if ([version.lowercaseString hasPrefix:@"v"]) version = [version substringFromIndex:1];
+    NSRange end = [version rangeOfCharacterFromSet:[NSCharacterSet characterSetWithCharactersInString:@"-+"]];
+    if (end.location != NSNotFound) version = [version substringToIndex:end.location];
+    return [version componentsSeparatedByString:@"."];
+}
+
+BOOL XRSVersionNewer(NSString *latest, NSString *installed) {
+    NSArray<NSString *> *a = XRSVersionParts(latest), *b = XRSVersionParts(installed);
+    for (NSUInteger i = 0; i < MAX(a.count, b.count); i++) {
+        NSInteger x = i < a.count ? a[i].integerValue : 0, y = i < b.count ? b[i].integerValue : 0;
+        if (x != y) return x > y;
+    }
+    return NO;
 }

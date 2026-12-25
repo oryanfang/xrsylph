@@ -2,6 +2,7 @@
 #import "XRSGeometry.h"
 #import "XRSLocalize.h"
 #import "XRSPrefs.h"
+#import <notify.h>
 
 NSString *const XRSLiveValueNotification = @"XRSLiveValueNotification";
 
@@ -154,7 +155,7 @@ static CGFloat XRSCurrentValue(NSString *key) {
         [[UIBezierPath bezierPathWithRoundedRect:map(r) cornerRadius:radius * k] fill];
     };
     CGRect full = {CGPointZero, screen};
-    fill(full, 60, UIColor.secondarySystemGroupedBackgroundColor);
+    fill(full, 60, UIColor.tertiarySystemGroupedBackgroundColor);
     // 主 App 用几条灰线示意
     for (int i = 0; i < 7; i++) fill(CGRectMake(32, 130 + i * 108, i % 2 ? 250 : 340, 26), 13, UIColor.quaternarySystemFillColor);
     fill(CGRectMake(152, 14, 126, 37), 18.5, UIColor.systemFillColor);
@@ -169,7 +170,6 @@ static CGFloat XRSCurrentValue(NSString *key) {
     UIBezierPath *border = [UIBezierPath bezierPathWithRoundedRect:map(w) cornerRadius:14 * k];
     border.lineWidth = 1.5;
     [border stroke];
-    fill(CGRectMake(CGRectGetMidX(w) - 22, w.origin.y + 10, 44, 8), 4, accent);
 
     [UIColor.separatorColor setStroke];
     UIBezierPath *outline = [UIBezierPath bezierPathWithRoundedRect:map(full) cornerRadius:60 * k];
@@ -212,5 +212,147 @@ static CGFloat XRSCurrentValue(NSString *key) {
 - (void)layoutSubviews {
     [super layoutSubviews];
     _preview.frame = self.contentView.bounds;
+}
+@end
+
+@implementation XRSAppCountCell {
+    UILabel *_count;
+}
+
+- (void)refreshCellContentsWithSpecifier:(PSSpecifier *)specifier {
+    [super refreshCellContentsWithSpecifier:specifier];
+    if (!_count) {
+        _count = [UILabel new];
+        _count.font = [UIFont preferredFontForTextStyle:UIFontTextStyleBody];
+        _count.textColor = UIColor.secondaryLabelColor;
+        [self.contentView addSubview:_count];
+    }
+    NSUInteger n = XRSPrefs.shared.apps.count;
+    _count.text = n ? [NSString stringWithFormat:@"%lu", (unsigned long)n] : nil;
+    [self setNeedsLayout];
+}
+
+- (void)layoutSubviews {
+    [super layoutSubviews];
+    CGSize s = [_count sizeThatFits:self.contentView.bounds.size];
+    _count.frame = CGRectMake(self.contentView.bounds.size.width - s.width - 8, 0, s.width, self.contentView.bounds.size.height);
+}
+@end
+
+@implementation XRSCheckCell
+- (void)refreshCellContentsWithSpecifier:(PSSpecifier *)specifier {
+    [super refreshCellContentsWithSpecifier:specifier];
+    BOOL on = [[specifier propertyForKey:@"xrsChecked"] boolValue];
+    self.accessoryType = on ? UITableViewCellAccessoryCheckmark : UITableViewCellAccessoryNone;
+    self.accessibilityTraits = on ? UIAccessibilityTraitButton | UIAccessibilityTraitSelected : UIAccessibilityTraitButton;
+}
+// 按钮行默认是蓝字，这里要和普通行一样
+- (void)layoutSubviews {
+    [super layoutSubviews];
+    self.textLabel.textColor = UIColor.labelColor;
+}
+@end
+
+@implementation XRSHomeCell {
+    UIView *_left, *_right;
+    XRSPreviewView *_preview;
+    UILabel *_name, *_hint;
+    UISwitch *_enable;
+    UIButton *_try;
+}
+
+- (instancetype)initWithStyle:(UITableViewCellStyle)style reuseIdentifier:(NSString *)identifier specifier:(PSSpecifier *)specifier {
+    if (!(self = [super initWithStyle:style reuseIdentifier:identifier specifier:specifier])) return nil;
+    self.selectionStyle = UITableViewCellSelectionStyleNone;
+    self.backgroundConfiguration = [UIBackgroundConfiguration clearConfiguration];
+    self.backgroundColor = UIColor.clearColor;
+    _left = [UIView new];
+    _right = [UIView new];
+    for (UIView *v in @[_left, _right]) {
+        v.backgroundColor = UIColor.secondarySystemGroupedBackgroundColor;
+        v.layer.cornerRadius = 16;
+        v.layer.cornerCurve = kCACornerCurveContinuous;
+        [self.contentView addSubview:v];
+    }
+    _preview = [XRSPreviewView new];
+    _preview.backgroundColor = UIColor.clearColor;
+    _preview.contentMode = UIViewContentModeRedraw;
+    [_left addSubview:_preview];
+    _name = [UILabel new];
+    _name.font = [UIFont systemFontOfSize:17 weight:UIFontWeightSemibold];
+    _hint = [UILabel new];
+    _hint.font = [UIFont systemFontOfSize:13];
+    _hint.textColor = UIColor.secondaryLabelColor;
+    _hint.numberOfLines = 0;
+    _enable = [UISwitch new];
+    [_enable addTarget:self action:@selector(toggle) forControlEvents:UIControlEventValueChanged];
+    UIButtonConfiguration *c = [UIButtonConfiguration grayButtonConfiguration];
+    c.cornerStyle = UIButtonConfigurationCornerStyleCapsule;
+    c.titleTextAttributesTransformer = ^NSDictionary *(NSDictionary *a) {
+        NSMutableDictionary *m = [a mutableCopy];
+        m[NSFontAttributeName] = [UIFont systemFontOfSize:15 weight:UIFontWeightMedium];
+        return m;
+    };
+    _try = [UIButton buttonWithConfiguration:c primaryAction:nil];
+    [_try addTarget:self action:@selector(tryIt) forControlEvents:UIControlEventTouchUpInside];
+    for (UIView *v in @[_name, _hint, _enable, _try]) [_right addSubview:v];
+    [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(liveValue:) name:XRSLiveValueNotification object:nil];
+    return self;
+}
+
+- (void)refreshCellContentsWithSpecifier:(PSSpecifier *)specifier {
+    [super refreshCellContentsWithSpecifier:specifier];
+    self.textLabel.text = nil;
+    XRSPrefs *p = XRSPrefs.shared;
+    _preview.scale = p.defaultScale;
+    _preview.ratio = p.heightRatio;
+    [_preview setNeedsDisplay];
+    _name.text = XRSL(@"启用");
+    _enable.accessibilityLabel = _name.text;
+    _hint.text = XRSL(p.apps.count ? @"按住通知横幅，拖到屏幕两侧松手" : @"先选择允许的应用");
+    UIButtonConfiguration *c = _try.configuration;
+    c.title = XRSL(@"体验");
+    _try.configuration = c;
+    _enable.on = p.enabled;
+    [self showEnabled];
+    [self setNeedsLayout];
+}
+
+- (void)showEnabled {
+    _try.enabled = _enable.on;
+    _preview.alpha = _enable.on ? 1 : 0.4;
+}
+
+- (void)toggle {
+    XRSWritePref(kXRSEnabled, @(_enable.on), YES);
+    [XRSPrefs.shared reload];
+    [UIView animateWithDuration:0.2 animations:^{ [self showEnabled]; }];
+}
+
+- (void)tryIt { notify_post(XRS_TRY_BANNER); }
+
+- (void)liveValue:(NSNotification *)note {
+    NSDictionary *d = note.object;
+    if (d[kXRSDefaultScale]) _preview.scale = [d[kXRSDefaultScale] doubleValue];
+    if (d[kXRSHeightRatio]) _preview.ratio = [d[kXRSHeightRatio] doubleValue];
+    [_preview setNeedsDisplay];
+}
+
+- (void)layoutSubviews {
+    [super layoutSubviews];
+    self.backgroundView.hidden = YES;       // 不要系统画的整行底色，只留两张卡
+    CGSize s = self.contentView.bounds.size;
+    CGFloat gap = 12, inset = 16, width = floor((s.width - gap) / 2), height = s.height - 4;
+    _left.frame = CGRectMake(0, 0, width, height);
+    _right.frame = CGRectMake(width + gap, 0, width, height);
+    _preview.frame = CGRectInset(_left.bounds, 0, 6);
+    CGFloat inner = width - inset * 2;
+    CGSize sw = _enable.intrinsicContentSize;
+    _enable.frame = CGRectMake(width - inset - sw.width, inset, sw.width, sw.height);
+    _name.frame = CGRectMake(inset, inset, inner - sw.width - 6, sw.height);
+    _try.frame = CGRectMake(inset, height - inset - 38, inner, 38);
+    CGFloat top = CGRectGetMaxY(_enable.frame) + 14;
+    CGFloat fit = [_hint sizeThatFits:CGSizeMake(inner, CGFLOAT_MAX)].height;
+    _hint.frame = CGRectMake(inset, top, inner, MIN(fit, CGRectGetMinY(_try.frame) - 8 - top));
 }
 @end

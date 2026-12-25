@@ -6,6 +6,7 @@
 
 #define XRS_DOMAIN @"com.xyrith.xrsylph"
 #define XRS_PREFS_CHANGED "com.xyrith.xrsylph/prefschanged"
+#define XRS_TRY_BANNER "com.xyrith.xrsylph/try"        // 设置页点了「试一试」
 
 // 键名和 Prefs/make_plists.py 保持一致
 #define kXRSEnabled @"enabled"
@@ -19,7 +20,7 @@
 #define kXRSKeyboardX @"keyboardX"          // 悬浮键盘的位置，见 XRSPanelFrame
 #define kXRSKeyboardY @"keyboardY"
 #define kXRSBoot @"boot"                    // 连续崩溃保护的状态，见 XRSBootGuard
-#define kXRSBannerBall @"bannerBall"        // 测试版：长按横幅拖出小窗，默认关
+#define kXRSBannerBall @"bannerBall"        // 长按横幅拖出小窗，默认开；只对名单里的应用生效，名单默认为空
 #define kXRSPrelaunch @"prelaunch"          // 来消息时提前在后台启动，默认开；只在长按横幅功能打开时生效
 #define kXRSMultiGestures @"multiGestures"  // 默认每类手势只选一种，打开后可以同时用几种
 #define kXRSCloseGesture @"closeGesture"    // 单选：0 推出屏幕侧边，1 双击标题栏
@@ -75,3 +76,6 @@ typedef NS_ENUM(NSInteger, XRSKeyboardStyle) {
 // 写入并立即同步。value 为 nil 时删除。notify 为 YES 时通知 SpringBoard 重新读取
 void XRSWritePref(NSString *key, id value, BOOL notify);
 void XRSResetAllPrefs(void);
+
+// latest 是否比 installed 新。按数字逐段比较，忽略开头的 v 和「-」「+」之后的后缀
+BOOL XRSVersionNewer(NSString *latest, NSString *installed);

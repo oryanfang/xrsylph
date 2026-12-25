@@ -16,3 +16,15 @@ extern NSString *const XRSLiveValueNotification;
 // 首页的示意图：按当前大小和高度画出小窗占屏幕多少
 @interface XRSPreviewCell : PSTableCell
 @end
+
+// 链接行，右侧显示已选应用的数量，一个都没选时不显示
+@interface XRSAppCountCell : PSTableCell
+@end
+
+// 点一下打勾的行，xrsChecked 是当前状态。可以带图标
+@interface XRSCheckCell : PSTableCell
+@end
+
+// 首页顶部的两张卡：左边是示意图，右边是总开关、怎么用、体验
+@interface XRSHomeCell : PSTableCell
+@end

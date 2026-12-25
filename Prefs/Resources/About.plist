@@ -10,7 +10,7 @@
 			<key>cell</key>
 			<string>PSGroupCell</string>
 			<key>footerText</key>
-			<string>只在 iOS 17.3.1 上测试过。</string>
+			<string>仅支持竖屏，只在 iOS 17.3.1 上测试过。打开本页会检查更新。</string>
 		</dict>
 		<dict>
 			<key>cell</key>
@@ -18,9 +18,11 @@
 			<key>label</key>
 			<string>版本</string>
 			<key>get</key>
-			<string>xrsStaticValue:</string>
+			<string>xrsVersionValue:</string>
 			<key>xrsValue</key>
 			<string>0.0.1</string>
+			<key>xrsVersion</key>
+			<true/>
 		</dict>
 		<dict>
 			<key>cell</key>
@@ -87,8 +89,14 @@
 		<dict>
 			<key>cell</key>
 			<string>PSGroupCell</string>
-			<key>footerText</key>
-			<string>包含插件版本、系统版本、机型和设置，不包含应用名单和个人数据。</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSButtonCell</string>
+			<key>label</key>
+			<string>反馈问题</string>
+			<key>action</key>
+			<string>xrsOpenIssues</string>
 		</dict>
 		<dict>
 			<key>cell</key>

@@ -39,7 +39,7 @@
 static XRSBounds XRSCardBounds(void) { return (XRSBounds){UIScreen.mainScreen.bounds.size, kXRSWindowTop, kXRSWindowEdge}; }
 
 // 卡片长成小窗的大小后才露出小窗，小窗搭好后卡片才淡掉，两边谁先好都不会闪
-static void XRSOpenFromCard(XRSDragCard *card, NSString *bundleID, id response) {
+void XRSOpenFromCard(XRSDragCard *card, NSString *bundleID, id response) {
     XRSWindowController *window = XRSWindowController.shared;
     CGRect frame = XRSDropWindowFrame(card.side, card.finger.y, [window openSizeForBundleID:bundleID], XRSCardBounds());
     [card growInto:frame then:^{ [window reveal]; }];
