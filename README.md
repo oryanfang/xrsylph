@@ -6,6 +6,12 @@ A message arrives while you're watching a video or playing a game: ignore it, or
 
 > **Preview release, portrait only for now.** Landscape is in the works and will come in a later update.
 
+<p align="center">
+  <img src="docs/screenshots/drag.png" width="30%" alt="Dragging a banner to the side">
+  <img src="docs/screenshots/window.png" width="30%" alt="Clock open in a floating window">
+  <img src="docs/screenshots/home.png" width="30%" alt="Settings home">
+</p>
+
 For **roothide** jailbreaks. Made for iOS 17 and **only tested on iPhone 15 Pro Max with iOS 17.3.1**; other versions and models may not work.
 
 ## Getting started

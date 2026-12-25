@@ -264,8 +264,6 @@ static CGFloat XRSCurrentValue(NSString *key) {
 - (instancetype)initWithStyle:(UITableViewCellStyle)style reuseIdentifier:(NSString *)identifier specifier:(PSSpecifier *)specifier {
     if (!(self = [super initWithStyle:style reuseIdentifier:identifier specifier:specifier])) return nil;
     self.selectionStyle = UITableViewCellSelectionStyleNone;
-    self.backgroundConfiguration = [UIBackgroundConfiguration clearConfiguration];
-    self.backgroundColor = UIColor.clearColor;
     _left = [UIView new];
     _right = [UIView new];
     for (UIView *v in @[_left, _right]) {

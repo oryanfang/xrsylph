@@ -103,6 +103,14 @@ static UIImage *XRSIcon(NSString *symbol) {
     }
 }
 
+// 顶部两张卡之间不要整行的底色。列表显示行时会重设背景，所以在这里去掉；先设色再设样式，反过来会被重置
+- (void)tableView:(UITableView *)tableView willDisplayCell:(UITableViewCell *)cell forRowAtIndexPath:(NSIndexPath *)indexPath {
+    if ([PSListController instancesRespondToSelector:_cmd]) [super tableView:tableView willDisplayCell:cell forRowAtIndexPath:indexPath];
+    if (![cell isKindOfClass:XRSHomeCell.class]) return;
+    cell.backgroundColor = UIColor.clearColor;
+    cell.backgroundConfiguration = [UIBackgroundConfiguration clearConfiguration];
+}
+
 - (void)viewDidLoad {
     [super viewDidLoad];
     for (PSSpecifier *s in self.specifiers) if ([s propertyForKey:@"xrsVersion"]) [self checkUpdate];

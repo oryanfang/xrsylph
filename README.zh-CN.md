@@ -6,6 +6,12 @@
 
 > **预览版，目前只支持竖屏。** 横屏在做，会在后续版本更新。
 
+<p align="center">
+  <img src="docs/screenshots/drag.png" width="30%" alt="把横幅拖到屏幕侧边">
+  <img src="docs/screenshots/window.png" width="30%" alt="时钟在小窗中打开">
+  <img src="docs/screenshots/home.png" width="30%" alt="设置首页">
+</p>
+
 适用于 **roothide** 越狱，为 iOS 17 制作，**只在 iPhone 15 Pro Max、iOS 17.3.1 上测试过**，其他版本和机型可能无法使用。
 
 ## 开始使用
