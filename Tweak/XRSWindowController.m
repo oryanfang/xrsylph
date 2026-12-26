@@ -1037,7 +1037,8 @@ static BOOL XRSPanEnded(UIPanGestureRecognizer *pan) {
     if (has && !_keyboardDismissed) {
         _keyboardLeavingAt = 0;
         [self showKeyboard];
-        [self setContentHeight:XRSContentHeightAboveKeyboard(_openHeight, _topInset, [self keyboardTop], kXRSMinContentHeight)];
+        // 悬浮键盘可以拖开，小窗不用给它让高度。画面一变矮，App 会重新排版，聊天里的最新消息就被挡住
+        [self setContentHeight:_keyboardStyle == XRSKeyboardFloating ? _openHeight : XRSContentHeightAboveKeyboard(_openHeight, _topInset, [self keyboardTop], kXRSMinContentHeight)];
         [self avoidKeyboard];
         return;
     }
@@ -1066,7 +1067,7 @@ static BOOL XRSPanEnded(UIPanGestureRecognizer *pan) {
 }
 
 // App 按整屏坐标计算键盘挡住了多少。小窗已经移到键盘上方，画面却比键盘上沿还低，
-// App 就会在底部多留一截空白，所以键盘在时把画面缩短到键盘上沿
+// App 就会在底部多留一截空白，所以拼接和原生键盘在时把画面缩短到键盘上沿
 - (void)setContentHeight:(CGFloat)height {
 #if XRS_DEBUG
     if (_debugKeepHeight) height = _openHeight;
