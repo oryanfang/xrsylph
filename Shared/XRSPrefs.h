@@ -65,7 +65,9 @@ typedef NS_ENUM(NSInteger, XRSPickStyle) {
 @property (nonatomic, readonly) BOOL customSize;
 @property (nonatomic, readonly) BOOL dragResize;
 @property (nonatomic, readonly) CGFloat defaultScale;
-@property (nonatomic, readonly) CGFloat heightRatio;
+@property (nonatomic, readonly) CGFloat heightRatio;       // 只在 fitContent 时有用，固定比例总是整屏的形状
+@property (nonatomic, readonly) CGFloat shownRatio;        // 示意图用：小窗的高度，缩小前占屏幕多少
+@property (nonatomic, readonly) BOOL customHeight;         // 能不能自己调高度
 @property (nonatomic, readonly) NSInteger language;
 @property (nonatomic, readonly) BOOL chinese;       // 已经算上「跟随系统」
 @property (nonatomic, readonly) BOOL holdBottom;

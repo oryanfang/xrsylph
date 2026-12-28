@@ -87,8 +87,6 @@
 		<dict>
 			<key>cell</key>
 			<string>PSGroupCell</string>
-			<key>footerText</key>
-			<string>高度在下次打开时生效。</string>
 			<key>xrsRequires</key>
 			<string>customSize</string>
 		</dict>
@@ -128,6 +126,30 @@
 		</dict>
 		<dict>
 			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>label</key>
+			<string>拖角缩放</string>
+			<key>key</key>
+			<string>dragResize</string>
+			<key>default</key>
+			<false/>
+			<key>defaults</key>
+			<string>com.xyrith.xrsylph</string>
+			<key>PostNotification</key>
+			<string>com.xyrith.xrsylph/prefschanged</string>
+			<key>xrsRequires</key>
+			<string>customSize</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>footerText</key>
+			<string>高度在下次打开时生效。</string>
+			<key>xrsRequires</key>
+			<string>customHeight</string>
+		</dict>
+		<dict>
+			<key>cell</key>
 			<string>PSStaticTextCell</string>
 			<key>cellClass</key>
 			<string>XRSSliderCell</string>
@@ -148,23 +170,7 @@
 			<key>PostNotification</key>
 			<string>com.xyrith.xrsylph/prefschanged</string>
 			<key>xrsRequires</key>
-			<string>customSize</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSSwitchCell</string>
-			<key>label</key>
-			<string>拖角缩放</string>
-			<key>key</key>
-			<string>dragResize</string>
-			<key>default</key>
-			<false/>
-			<key>defaults</key>
-			<string>com.xyrith.xrsylph</string>
-			<key>PostNotification</key>
-			<string>com.xyrith.xrsylph/prefschanged</string>
-			<key>xrsRequires</key>
-			<string>customSize</string>
+			<string>customHeight</string>
 		</dict>
 	</array>
 </dict>

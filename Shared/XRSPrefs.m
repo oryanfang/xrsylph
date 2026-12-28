@@ -89,6 +89,9 @@ static const CGFloat kXRSPresets[] = {0.30, 0.36, 0.46, 0.56};
     return XRSClampScale([self numberForKey:kXRSHeightRatio fallback:@(kXRSHeightDefault)].doubleValue, kXRSHeightMin, kXRSHeightMax);
 }
 
+- (CGFloat)shownRatio { return self.fitContent ? self.heightRatio : (932 - 59) / 932.0; }     // 去掉灵动岛那一条
+- (BOOL)customHeight { return self.customSize && self.fitContent; }
+
 - (XRSKeyboardStyle)keyboardStyle {
     NSInteger v = [self numberForKey:kXRSKeyboardStyle fallback:@(XRSKeyboardFloating)].integerValue;
     return v >= XRSKeyboardFloating && v <= XRSKeyboardNative ? v : XRSKeyboardFloating;

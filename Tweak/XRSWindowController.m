@@ -4,6 +4,7 @@
 #import "XRSPrivate.h"
 #import "XRSBootGuard.h"
 #import "XRSHoldOpen.h"
+#import "XRSPrelaunch.h"
 #import "XRSDebug.h"
 #import "XRSDragCard.h"
 #import "XRSFrameTicker.h"
@@ -34,6 +35,7 @@ static const CGFloat kXRSScreenCorner = 55;             // 展开到整屏时的
 static const CGFloat kXRSFillet = 12;                   // 键盘比小窗宽出来的地方，用内凹的弧线接上
 static const NSTimeInterval kXRSKeyboardFresh = 1.5;    // 刚弹出不久又收起，多半是切换 App 时系统在来回切换输入归属
 static const NSTimeInterval kXRSKeyboardHold = 0.4;     // 这种收起先等一等，期间再弹出就当作没收起过
+static CGFloat sLift = 932;                             // 比屏幕高就行，只要和键盘不重叠
 static const CGFloat kXRSWindowLevel = 50;
 static const CGFloat kXRSGrowWide = 0.05;              // 放大到这里才让 App 按整屏排版，只是按住再拖走时不白排一次
 static const CGFloat kXRSTopInset = 59;                 // 取不到 App 的顶部安全区时用
@@ -191,7 +193,9 @@ static CGSize XRSWithHead(CGSize content) { return CGSizeMake(content.width, con
     NSTimeInterval _keyboardShownAt, _keyboardLeavingAt;    // _keyboardLeavingAt 为 0 表示没有在收起
     BOOL _arbiterSeenUp, _arbiterSeenDown;  // 系统的键盘状态两种值都见过，才拿它纠正
     CGFloat _openHeight;        // 没有键盘时 _contentSize 的高度
-    CGSize _fullSize, _contentSize;     // _contentSize 是看得见的部分，scene 比它高出 _topInset
+    CGSize _fullSize, _contentSize;     // _contentSize 是 App 排版的大小，不算顶部，scene 比它高出 _topInset
+    CGFloat _lift;              // 告诉 App 它在屏幕上方多远，见 sceneFrame
+    BOOL _full;                 // App 按整屏排版，和全屏时完全一样
     CGFloat _topInset;
     CGFloat _scale, _scaleAtStart;
     UIEdgeInsets _savedSafeArea, _savedPeriphery;       // 打开小窗前的值，还给系统时恢复
@@ -235,7 +239,9 @@ static CGSize XRSWithHead(CGSize content) { return CGSizeMake(content.width, con
 
 - (CGSize)openSizeForBundleID:(NSString *)bundleID {
     CGSize screen = UIScreen.mainScreen.bounds.size;
-    return XRSWithHead(XRSCardSize(CGSizeMake(screen.width, [self openHeightForScreen:screen]), [XRSPrefs.shared scaleForBundleID:bundleID]));
+    CGFloat top = _topInset > 0 ? _topInset : kXRSTopInset;
+    CGFloat height = XRSPrefs.shared.fitContent ? [self openHeightForScreen:screen] : screen.height - top;
+    return XRSWithHead(XRSCardSize(CGSizeMake(screen.width, height), [XRSPrefs.shared scaleForBundleID:bundleID]));
 }
 
 // 键盘无论画在哪里，系统都按屏幕底部的位置算：App 画面伸到那里的部分，点下去会变成点键盘。
@@ -363,11 +369,11 @@ static CGSize XRSWithHead(CGSize content) { return CGSizeMake(content.width, con
         return;
     }
     _fullSize = ws.screen.bounds.size;
-    // App 按整屏宽度、较短的高度运行，再整体缩小。只靠缩小的话，占地小了字也看不清
     _scene = scene;
     _savedSafeArea = scene.settings.safeAreaInsetsPortrait;
     _topInset = _savedSafeArea.top > 0 ? _savedSafeArea.top : kXRSTopInset;
     _scale = [XRSPrefs.shared scaleForBundleID:_bundleID];
+    _contentSize = CGSizeZero;      // 不沿用上一个小窗的
     [self fitContent];
     _savedPeriphery = scene.settings.peripheryInsets;
     _savedStatusBarDisabled = scene.settings.statusBarDisabled;
@@ -516,11 +522,24 @@ static NSString *XRSDescribeResponse(id response) {
     return CGSizeMake(_contentSize.width, _contentSize.height + _topInset);
 }
 
+// App 按自己在屏幕上的位置算键盘挡住了多少，也按这个位置判断点的是不是键盘。它其实显示在小窗里，键盘挡不到它。
+// 整屏排版时告诉它在屏幕上方，它就不会为键盘让位，小窗和里面的内容都不用动
+- (CGRect)sceneFrame { return (CGRect){CGPointMake(0, -_lift), [self sceneSize]}; }
+
+// 系统会按 scene 的位置摆放它的画面，容器跟着挪，露出来的还是同一块
+- (void)sizeContent {
+    CGPoint origin = _presenter.presentationView.frame.origin;
+    CGRect b = {origin, [self sceneSize]};
+    if (CGRectEqualToRect(_content.bounds, b)) return;
+    XRSDebugLog(@"[window] content bounds %@", NSStringFromCGRect(b));
+    _content.bounds = b;
+}
+
 // 把顶部安全区设成 0 对 App 不起作用（「设置」实测仍留 59 点），所以照常保留，再由 _clip 裁掉
 - (void)fillSettings:(UIMutableApplicationSceneSettings *)settings {
-    settings.frame = (CGRect){CGPointZero, [self sceneSize]};
+    settings.frame = [self sceneFrame];
     settings.interfaceOrientation = UIInterfaceOrientationPortrait;
-    settings.safeAreaInsetsPortrait = _wide && _savedSafeArea.top > 0 ? _savedSafeArea : UIEdgeInsetsMake(_topInset, 0, 0, 0);
+    settings.safeAreaInsetsPortrait = _full && _savedSafeArea.top > 0 ? _savedSafeArea : UIEdgeInsetsMake(_topInset, 0, 0, 0);
     settings.peripheryInsets = UIEdgeInsetsZero;
     settings.statusBarDisabled = YES;
     settings.deactivationReasons = 0;
@@ -529,6 +548,7 @@ static NSString *XRSDescribeResponse(id response) {
 
 - (void)applySettings {
     [_scene updateSettingsWithBlock:^(UIMutableApplicationSceneSettings *settings) { [self fillSettings:settings]; }];
+    if (_card) [self sizeContent];
 }
 
 - (BOOL)hostsScene:(id)scene { return _presenter && scene == _scene; }
@@ -539,7 +559,7 @@ static NSString *XRSDescribeResponse(id response) {
     if (![self hostsScene:scene]) return settings;
     UIMutableApplicationSceneSettings *now = settings;
     BOOL background = !now.isForeground;
-    if (!background && CGSizeEqualToSize(now.frame.size, [self sceneSize])) return settings;
+    if (!background && CGRectEqualToRect(now.frame, [self sceneFrame])) return settings;
     UIMutableApplicationSceneSettings *m = [settings respondsToSelector:@selector(setForeground:)] ? settings : [settings mutableCopy];
     if (![m respondsToSelector:@selector(setForeground:)]) return settings;
     XRSDebugLog(@"[window] keep foreground, system wanted fg=%d frame=%@", !background, NSStringFromCGRect(now.frame));
@@ -556,7 +576,7 @@ static BOOL XRSIsFullScreen(CGSize size, CGSize full) {
     if (!scene.isValid) return;
     // 记下的大小不是整屏时不用它，否则会一直带着错误的大小
     BOOL usable = XRSIsFullScreen(_savedFrame.size, _fullSize) && _savedOrientation != UIInterfaceOrientationUnknown;
-    CGRect frame = usable ? _savedFrame : (CGRect){CGPointZero, _fullSize};
+    CGRect frame = {CGPointZero, usable ? _savedFrame.size : _fullSize};      // 全屏时总在原点
     UIInterfaceOrientation orientation = usable ? _savedOrientation : UIInterfaceOrientationPortrait;
     UIEdgeInsets safe = _savedSafeArea, periphery = _savedPeriphery;
     BOOL statusBarDisabled = _savedStatusBarDisabled;
@@ -617,7 +637,7 @@ static void XRSDumpViews(UIView *v, int depth, NSMutableString *out) {
 #endif
         // 正常由 settingsForScene:replacing: 当场拦下，这里是没拦到时的后备
         UIMutableApplicationSceneSettings *now = self->_scene.settings;
-        if (!now.isForeground || !CGSizeEqualToSize(now.frame.size, [self sceneSize])) {
+        if (!now.isForeground || !CGRectEqualToRect(now.frame, [self sceneFrame])) {
             XRSDebugLog(@"[window] changed by system fg=%d frame=%@ reasons=%lu, reapply", now.isForeground, NSStringFromCGRect(now.frame), (unsigned long)now.deactivationReasons);
             if (++self->_reapplyCount > kXRSMaxReapply) {
                 [self close];
@@ -627,6 +647,7 @@ static void XRSDumpViews(UIView *v, int depth, NSMutableString *out) {
         } else {
             self->_reapplyCount = 0;
         }
+        [self sizeContent];
         [self recheckKeyboard];
         [self watchSceneWithGeneration:generation];
     });
@@ -645,6 +666,7 @@ static void XRSDumpViews(UIView *v, int depth, NSMutableString *out) {
     CGSize scene = [self sceneSize];
     _content = [[UIView alloc] initWithFrame:CGRectMake(0, 0, scene.width, scene.height)];
     [_content addSubview:_presenter.presentationView];
+    [self sizeContent];
     _clip = [UIView new];
     _clip.clipsToBounds = YES;
     [_clip addSubview:_content];
@@ -832,19 +854,20 @@ static void XRSDumpViews(UIView *v, int depth, NSMutableString *out) {
     [UIView animateWithDuration:0.2 delay:0.12 options:UIViewAnimationOptionCurveEaseInOut animations:^{ cover.alpha = 0; } completion:^(BOOL finished) { [cover removeFromSuperview]; }];
 }
 
-// 小窗小就少显示一点，大就多显示一点，字的大小尽量不变。宽和高按同一比例变，小窗的形状不变。
+// 固定比例：App 和全屏时一样排版，整个等比缩小。只给它矮一截的画面的话，按屏幕高度排版的 App 底部会被切掉。
+// 随大小变化：小窗小就少显示一点，大就多显示一点，字的大小尽量不变。宽和高按同一比例变，小窗的形状不变。
 // 返回排版的尺寸有没有变
 - (BOOL)fitContent {
-    CGFloat width = XRSPrefs.shared.fitContent && !_wide ? XRSLayoutWidth(_scale, _fullSize.width) : _fullSize.width;
-    _openHeight = _wide ? _fullSize.height - _topInset : round([self openHeightForScreen:_fullSize] * width / _fullSize.width);
+    _full = _wide || !XRSPrefs.shared.fitContent;
+    CGFloat width = _full ? _fullSize.width : XRSLayoutWidth(_scale, _fullSize.width);
+    _lift = XRSPrefs.shared.fitContent ? 0 : sLift;
+    _openHeight = _full ? _fullSize.height - _topInset : round([self openHeightForScreen:_fullSize] * width / _fullSize.width);
     CGSize size = CGSizeMake(width, _openHeight);
     if (CGSizeEqualToSize(size, _contentSize)) return NO;
     _contentSize = size;
     XRSDebugLog(@"[window] layout %.0fx%.0f scale=%.2f", width, _openHeight, [self contentScale]);
     if (!_card) return YES;         // 刚打开，App 原来的设置还没记下，不能先改
     [self applySettings];
-    CGSize scene = [self sceneSize];
-    _content.bounds = CGRectMake(0, 0, scene.width, scene.height);
     return YES;
 }
 
@@ -1049,14 +1072,15 @@ static BOOL XRSPanEnded(UIPanGestureRecognizer *pan) {
 }
 
 - (void)moveCardTo:(CGRect)f {
-    [UIView animateWithDuration:0.35 delay:0 usingSpringWithDamping:0.85 initialSpringVelocity:0
-                        options:UIViewAnimationOptionAllowUserInteraction animations:^{
+    void (^move)(void) = ^{
         self->_card.transform = CGAffineTransformIdentity;
         self->_leaving.alpha = 0;
         self->_card.frame = f;
         [self layoutCard];
         [self layoutKeyboard];
-    } completion:nil];
+    };
+    [UIView animateWithDuration:0.35 delay:0 usingSpringWithDamping:0.85 initialSpringVelocity:0
+                        options:UIViewAnimationOptionAllowUserInteraction animations:move completion:nil];
 }
 
 #pragma mark - 键盘
@@ -1130,17 +1154,16 @@ static BOOL XRSPanEnded(UIPanGestureRecognizer *pan) {
 
 // App 按整屏坐标计算键盘挡住了多少。小窗已经移到键盘上方，画面却比键盘上沿还低，
 // App 就会在底部多留一截空白，所以键盘在时把画面缩短到键盘上沿。
-// 打开时就已经是这个高度（见 openHeightForScreen:），键盘比上次高时才需要再变
+// 打开时就已经是这个高度（见 openHeightForScreen:），键盘比上次高时才需要再变。
+// 整屏排版时 App 不知道有键盘挡着，不用变，见 sceneFrame
 - (void)setContentHeight:(CGFloat)height {
 #if XRS_DEBUG
     if (_debugKeepHeight) height = _openHeight;
 #endif
-    if (height == _contentSize.height) return;
+    if (_full || height == _contentSize.height) return;
     XRSDebugLog(@"[keyboard] content height %.0f -> %.0f", _contentSize.height, height);
     _contentSize.height = height;
     [self applySettings];
-    CGSize scene = [self sceneSize];
-    _content.bounds = CGRectMake(0, 0, scene.width, scene.height);
 }
 
 // 系统自己记录的键盘状态。类和属性随版本变化，取不到就返回 nil
@@ -1495,6 +1518,12 @@ static BOOL XRSPanEnded(UIPanGestureRecognizer *pan) {
     });
 }
 
+- (void)debugLift:(CGFloat)lift {
+    sLift = _lift = lift;
+    if (_card) [self applySettings];
+    XRSDebugLog(@"[window] lift=%.0f", lift);
+}
+
 - (void)debugKeepHeight:(BOOL)keep {
     _debugKeepHeight = keep;
     [self updateKeyboard];
@@ -1571,7 +1600,9 @@ static BOOL XRSPanEnded(UIPanGestureRecognizer *pan) {
             w.windowScene = nil;
         }];
     }
+    NSString *bundleID = _bundleID;
     [self close];
+    [XRSPrelaunch windowClosedForBundleID:bundleID];
 }
 
 - (void)animateSnapshotAwayQuietly:(BOOL)quiet {

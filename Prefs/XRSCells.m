@@ -189,6 +189,8 @@ static CGFloat XRSCurrentValue(NSString *key) {
         UIAction *action = [UIAction actionWithTitle:title image:nil identifier:nil handler:^(UIAction *a) {
             XRSWritePref(key, value, YES);
             [XRSPrefs.shared reload];
+            // 示意图里小窗的形状跟着变
+            if ([key isEqualToString:kXRSFitContent]) [NSNotificationCenter.defaultCenter postNotificationName:XRSLiveValueNotification object:@{kXRSHeightRatio: @(XRSPrefs.shared.shownRatio)}];
             [weakSelf showCurrent];
         }];
         if (value.integerValue == current) {
@@ -273,7 +275,7 @@ static CGFloat XRSCurrentValue(NSString *key) {
 - (void)refreshCellContentsWithSpecifier:(PSSpecifier *)specifier {
     [super refreshCellContentsWithSpecifier:specifier];
     _preview.scale = XRSPrefs.shared.defaultScale;
-    _preview.ratio = XRSPrefs.shared.heightRatio;
+    _preview.ratio = XRSPrefs.shared.shownRatio;
     [_preview setNeedsDisplay];
 }
 
@@ -378,7 +380,7 @@ static CGFloat XRSCurrentValue(NSString *key) {
     self.textLabel.text = nil;
     XRSPrefs *p = XRSPrefs.shared;
     _preview.scale = p.defaultScale;
-    _preview.ratio = p.heightRatio;
+    _preview.ratio = p.shownRatio;
     [_preview setNeedsDisplay];
     _name.text = XRSL(@"启用");
     _enable.accessibilityLabel = _name.text;

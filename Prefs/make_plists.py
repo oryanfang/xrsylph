@@ -109,11 +109,13 @@ PAGES = {
         choice("刷新率", "frameRate", [60, 120], ["60 Hz", "120 Hz"], 120),
         switch("允许多个手势", "multiGestures", False),
         switch("自定义大小", "customSize", False),
-        requires("customSize", group(None, "高度在下次打开时生效。")),
+        requires("customSize", group()),
         requires("customSize", {"cell": "PSStaticTextCell", "cellClass": "XRSPreviewCell", "height": 236}),
         requires("customSize", slider("大小", "defaultScale", 0.36, 0.30, 0.62)),
-        requires("customSize", slider("高度", "heightRatio", 0.68, 0.5, 0.9)),
         requires("customSize", switch("拖角缩放", "dragResize", False)),
+        # 固定比例总是整屏的形状，高度只对「随大小变化」有用
+        requires("customHeight", group(None, "高度在下次打开时生效。")),
+        requires("customHeight", slider("高度", "heightRatio", 0.68, 0.5, 0.9)),
     ]),
     "About": ("关于", [
         group(None, "仅支持竖屏，只在 iOS 17.3.1 上测试过。打开本页会检查更新。"),

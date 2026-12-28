@@ -14,6 +14,15 @@
 - (BOOL)execute:(NSError **)error;
 @end
 
+@interface SBMainSwitcherControllerCoordinator : NSObject
++ (instancetype)sharedInstance;
+- (NSArray *)recentAppLayouts;
+@end
+@interface NSObject (XRSSwitcher)
+- (NSArray *)allItems;              // SBAppLayout
+- (NSString *)bundleIdentifier;     // SBDisplayItem
+@end
+
 @interface SBTelephonyManager : NSObject
 + (instancetype)sharedTelephonyManager;
 - (BOOL)activeCallExists;
@@ -26,6 +35,8 @@
 // 横幅消失后等这么久再结束：连着来的消息共用一次启动，不用反复启动又结束。
 // 点横幅全屏打开时，横幅先消失、App 后进前台，也靠这段时间错开
 static const double kXRSFinishDelay = 10;
+// 划走小窗后等这么久再结束：刚发出去的消息和图片要时间送到
+static const double kXRSCloseDelay = 10;
 // 横幅消失前后各有一段时间，用户可能打开看一眼就切走。只在结束前查一次会漏掉，所以隔一会儿查一次
 static const double kXRSUseInterval = 1;
 // App 启动要多久不一定，每隔一会儿查一次进程号
@@ -49,6 +60,14 @@ static NSMutableDictionary<NSString *, XRSLaunchRecord *> *XRSStarted(void) {
     return d;
 }
 
+// 划走小窗后等着结束的，值用来认出是不是最近那一次划走
+static NSMutableDictionary<NSString *, NSObject *> *XRSClosing(void) {
+    static NSMutableDictionary *d;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{ d = [NSMutableDictionary dictionary]; });
+    return d;
+}
+
 static SBApplicationProcessState *XRSState(NSString *bundleID) {
     return [[[NSClassFromString(@"SBApplicationController") sharedInstance] applicationWithBundleIdentifier:bundleID] processState];
 }
@@ -62,6 +81,31 @@ static BOOL XRSMayBeInUse(NSString *bundleID) {
     return [[[media sharedInstance] nowPlayingApplication].bundleIdentifier isEqualToString:bundleID];
 }
 
+// 多任务里有没有它的卡片。有说明用户全屏用过，由用户自己划掉。接口缺失时当作有
+static BOOL XRSInSwitcher(NSString *bundleID) {
+    Class cls = NSClassFromString(@"SBMainSwitcherControllerCoordinator");
+    if (![cls respondsToSelector:@selector(sharedInstance)] || ![cls instancesRespondToSelector:@selector(recentAppLayouts)]) return YES;
+    for (id layout in [[cls sharedInstance] recentAppLayouts]) {
+        if (![layout respondsToSelector:@selector(allItems)]) return YES;
+        for (id item in [layout allItems])
+            if ([item respondsToSelector:@selector(bundleIdentifier)] && [[item bundleIdentifier] isEqualToString:bundleID]) return YES;
+    }
+    return NO;
+}
+
+static void XRSEnd(NSString *bundleID, int pid) {
+    RBSProcessIdentity *identity = [NSClassFromString(@"RBSProcessIdentity") identityForEmbeddedApplicationIdentifier:bundleID];
+    RBSTerminateContext *context = [NSClassFromString(@"RBSTerminateContext") defaultContextWithExplanation:@"xrsylph unused"];
+    RBSTerminateRequest *request = [[NSClassFromString(@"RBSTerminateRequest") alloc] initWithProcessIdentity:identity context:context];
+    if (!identity || !context || !request) return;
+    // 结束进程要等系统回应，不占用主线程
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
+        NSError *error = nil;
+        BOOL ok = [request execute:&error];
+        XRSDebugLog(@"[prelaunch] end %@ pid=%d ok=%d %@", bundleID, pid, ok, error.localizedDescription ?: @"");
+    });
+}
+
 static void XRSAfter(double seconds, dispatch_block_t block) {
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(seconds * NSEC_PER_SEC)), dispatch_get_main_queue(), block);
 }
@@ -73,7 +117,18 @@ static void XRSAfter(double seconds, dispatch_block_t block) {
         XRSDebugLog(@"[prelaunch] still wanted %@", bundleID);
         return;
     }
-    if (XRSState(bundleID).pid > 0) return;
+    int pid = XRSState(bundleID).pid;
+    if (pid > 0) {
+        if (!XRSClosing()[bundleID]) return;
+        // 刚划走小窗、正等着结束，又来了消息：先留着，改成横幅消失后没用上再结束
+        [XRSClosing() removeObjectForKey:bundleID];
+        record = [XRSLaunchRecord new];
+        record.pid = pid;
+        XRSStarted()[bundleID] = record;
+        [self watchUseOf:bundleID record:record];
+        XRSDebugLog(@"[prelaunch] wanted again %@", bundleID);
+        return;
+    }
     BOOL ok = [(SpringBoard *)UIApplication.sharedApplication launchApplicationWithIdentifier:bundleID suspended:YES];
     XRSDebugLog(@"[prelaunch] start %@ ok=%d", bundleID, ok);
     if (!ok) return;
@@ -139,16 +194,24 @@ static void XRSAfter(double seconds, dispatch_block_t block) {
             XRSDebugLog(@"[prelaunch] left running %@: call or media", bundleID);
             return;
         }
-        RBSProcessIdentity *identity = [NSClassFromString(@"RBSProcessIdentity") identityForEmbeddedApplicationIdentifier:bundleID];
-        RBSTerminateContext *context = [NSClassFromString(@"RBSTerminateContext") defaultContextWithExplanation:@"xrsylph prelaunch unused"];
-        RBSTerminateRequest *request = [[NSClassFromString(@"RBSTerminateRequest") alloc] initWithProcessIdentity:identity context:context];
-        if (!identity || !context || !request) return;
-        // 结束进程要等系统回应，不占用主线程
-        dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
-            NSError *error = nil;
-            BOOL ok = [request execute:&error];
-            XRSDebugLog(@"[prelaunch] end %@ pid=%d ok=%d %@", bundleID, record.pid, ok, error.localizedDescription ?: @"");
-        });
+        XRSEnd(bundleID, record.pid);
+    });
+}
+
++ (void)windowClosedForBundleID:(NSString *)bundleID {
+    int pid = XRSState(bundleID).pid;
+    if (pid <= 0) return;
+    NSObject *token = [NSObject new];
+    XRSClosing()[bundleID] = token;
+    XRSAfter(kXRSCloseDelay, ^{
+        if (XRSClosing()[bundleID] != token) return;
+        [XRSClosing() removeObjectForKey:bundleID];
+        SBApplicationProcessState *state = XRSState(bundleID);
+        BOOL inWindow = [XRSWindowController.shared.bundleID isEqualToString:bundleID];
+        BOOL card = XRSInSwitcher(bundleID), busy = XRSMayBeInUse(bundleID);
+        XRSDebugLog(@"[prelaunch] closed %@ pid=%d/%d fg=%d window=%d card=%d busy=%d", bundleID, state.pid, pid, state.isForeground, inWindow, card, busy);
+        if (state.pid != pid || state.isForeground || inWindow || card || busy) return;
+        XRSEnd(bundleID, pid);
     });
 }
 @end

@@ -198,6 +198,10 @@ int main(void) {
     CHECK(p.defaultScale == 0.46 && [p scaleForBundleID:@"a"] == 0.46);
     [p setValuesForTesting:@{kXRSCustomSize: @YES, kXRSDefaultScale: @0.43, kXRSHeightRatio: @0.9}];
     CHECK(p.defaultScale == 0.43 && p.heightRatio == 0.9);
+    // 固定比例是整屏的形状，高度的设置只对「随大小变化」有用
+    CHECK(!p.customHeight && fabs(p.shownRatio - 0.937) < 0.001);
+    [p setValuesForTesting:@{kXRSCustomSize: @YES, kXRSFitContent: @1, kXRSHeightRatio: @0.9}];
+    CHECK(p.customHeight && p.shownRatio == 0.9);
 
     [p setValuesForTesting:@{kXRSCloseGesture: @2, kXRSFullGesture: @2}];
     CHECK(p.pushClose && !p.doubleTapClose && p.pullFull && !p.holdFull);

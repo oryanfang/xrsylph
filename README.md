@@ -34,7 +34,7 @@ To get a feel for it first, tap Try It on the home page. It shows a Clock banner
 
 Close and full screen use one gesture each by default; pick them under Gestures. To use several at once, turn on Advanced › Allow Multiple Gestures. Only the side facing the middle of the screen can be dragged.
 
-There are three keyboard styles (floating, attached, native) and four window sizes. Under Content, Fixed Scale shrinks the whole app, and Fits Size shows more as the window gets bigger.
+There are three keyboard styles (floating, attached, native) and four window sizes. Under Content, Fixed Scale (the default) shrinks the full-screen app as a whole, and Fits Size shows more as the window gets bigger.
 
 ## Known limits
 
@@ -43,6 +43,7 @@ There are three keyboard styles (floating, attached, native) and four window siz
 - Whether the window lands in the conversation or on the app's home page is up to the app.
 - Launch Apps Early starts the app when a message arrives and uses more battery. You can turn it off under Advanced.
 - With Fits Size, some apps may not lay out correctly. Switch back to Fixed Scale if that happens.
+- About 10 seconds after you close the window, the app is quit and has to start again next time. Apps with a card in the app switcher, on a call or playing media are left alone.
 - The window closes when the phone locks.
 
 ## Privacy
