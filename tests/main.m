@@ -65,6 +65,8 @@ int main(void) {
     CHECK(CGRectGetMaxY(XRSSettledFrame(CGRectMake(20, 700, 198, 292), k)) == 578);
     CHECK(XRSContentHeightAboveKeyboard(634, 59, 586, 300) == 527);
     CHECK(XRSContentHeightAboveKeyboard(480, 59, 586, 300) == 480);
+    // 按键盘上沿定好高度后，键盘弹出时不再变
+    CHECK(XRSContentHeightAboveKeyboard(527, 59, 586, 300) == 527);
     CHECK(XRSContentHeightAboveKeyboard(634, 59, 320, 300) == 300);
     CHECK(XRSContentHeightAboveKeyboard(280, 59, 320, 300) == 280);
 

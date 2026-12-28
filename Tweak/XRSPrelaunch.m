@@ -26,6 +26,8 @@
 // 横幅消失后等这么久再结束：连着来的消息共用一次启动，不用反复启动又结束。
 // 点横幅全屏打开时，横幅先消失、App 后进前台，也靠这段时间错开
 static const double kXRSFinishDelay = 10;
+// 横幅消失前后各有一段时间，用户可能打开看一眼就切走。只在结束前查一次会漏掉，所以隔一会儿查一次
+static const double kXRSUseInterval = 1;
 // App 启动要多久不一定，每隔一会儿查一次进程号
 static const double kXRSPidInterval = 0.5;
 static const int kXRSPidTries = 10;
@@ -78,6 +80,20 @@ static void XRSAfter(double seconds, dispatch_block_t block) {
     record = [XRSLaunchRecord new];
     XRSStarted()[bundleID] = record;
     [self findPidOf:bundleID record:record tries:kXRSPidTries];
+    [self watchUseOf:bundleID record:record];
+}
+
+// 进过前台就当作用户已经在用，之后不再由插件结束。记录还在时才查，最多查到横幅消失后 10 秒
++ (void)watchUseOf:(NSString *)bundleID record:(XRSLaunchRecord *)record {
+    XRSAfter(kXRSUseInterval, ^{
+        if (XRSStarted()[bundleID] != record) return;
+        if (XRSState(bundleID).isForeground) {
+            XRSDebugLog(@"[prelaunch] used %@", bundleID);
+            [self keepBundleID:bundleID];
+            return;
+        }
+        [self watchUseOf:bundleID record:record];
+    });
 }
 
 + (void)findPidOf:(NSString *)bundleID record:(XRSLaunchRecord *)record tries:(int)tries {
@@ -114,7 +130,11 @@ static void XRSAfter(double seconds, dispatch_block_t block) {
         [XRSStarted() removeObjectForKey:bundleID];
         SBApplicationProcessState *state = XRSState(bundleID);
         // 进程号变了说明是别人重新启动的；进了前台或在小窗里说明用户正在用
-        if (state.pid <= 0 || state.pid != record.pid || state.isForeground || [XRSWindowController.shared.bundleID isEqualToString:bundleID]) return;
+        BOOL inWindow = [XRSWindowController.shared.bundleID isEqualToString:bundleID];
+        if (state.pid <= 0 || state.pid != record.pid || state.isForeground || inWindow) {
+            XRSDebugLog(@"[prelaunch] left alone %@ pid=%d/%d fg=%d window=%d", bundleID, state.pid, record.pid, state.isForeground, inWindow);
+            return;
+        }
         if (XRSMayBeInUse(bundleID)) {
             XRSDebugLog(@"[prelaunch] left running %@: call or media", bundleID);
             return;
