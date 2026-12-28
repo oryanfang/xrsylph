@@ -14,6 +14,7 @@
 @interface SBWorkspaceApplicationSceneTransitionContext : NSObject
 - (id)applicationSceneEntityForBundleID:(NSString *)bundleID;
 - (BOOL)isBackground;
+- (void)setAnimationDisabled:(BOOL)disabled;
 @end
 @interface SBWorkspaceTransitionRequest : NSObject
 - (SBWorkspaceApplicationSceneTransitionContext *)applicationContext;
@@ -31,7 +32,11 @@
         BOOL background = [context respondsToSelector:@selector(isBackground)] && [context isBackground];
         XRSDebugLog(@"[window] transition background=%d label=%@", background, [request respondsToSelector:@selector(eventLabel)] ? request.eventLabel : nil);
         if (!background) {
-            [c handOffToSystem];
+            // 从小窗放大过去时已经有自己的展开动画，系统再放一套的话，淡掉时会露出它还没停稳的画面
+            BOOL quiet = c.goingFull && [context respondsToSelector:@selector(setAnimationDisabled:)];
+            if (quiet) [context setAnimationDisabled:YES];
+            if (c.goingFull) XRSDebugLog(@"[window] system animation off=%d", quiet);
+            [c handOffToSystemQuietly:quiet];
             BOOL done = %orig;
             XRSDebugTimeMark(@"system transition");
             return done;

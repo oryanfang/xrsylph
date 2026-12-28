@@ -23,6 +23,9 @@
 "深色" = "Dark";
 "松手打开上次的应用，滑动换一个，移开取消。" = "Release to open the last app, slide to switch, move away to cancel.";
 "在所有应用的菜单中加入「小窗打开」。" = "Adds “Open in Window” to the menu of every app.";
+"显示内容" = "Content";
+"随大小变化" = "Fits Size";
+"固定比例" = "Fixed Scale";
 "图标样式" = "Icon Style";
 "底板颜色" = "Panel Color";
 "时间排列" = "Clock Layout";

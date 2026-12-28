@@ -14,6 +14,9 @@ static const CGFloat kXRSWindowTop = 59 + 8, kXRSWindowEdge = 8;
 
 CGFloat XRSClampScale(CGFloat scale, CGFloat min, CGFloat max);
 CGSize XRSCardSize(CGSize content, CGFloat scale);
+// 小窗占屏幕宽度的 scale 时，App 按多宽排版：缩小的程度固定，宽度随小窗变。
+// iPhone App 最窄适配到 320，再小就只能继续缩小；最宽到屏幕宽度
+CGFloat XRSLayoutWidth(CGFloat scale, CGFloat screenWidth);
 // 拖底部的角缩放：对面的上角不动
 CGRect XRSResizedFrame(CGRect old, CGSize size, BOOL leftHandle);
 // 只限制上下，左右跟手
@@ -61,7 +64,8 @@ typedef NS_ENUM(NSInteger, XRSHoldSpot) {
     XRSHoldBottom,      // 屏幕底部中间，主屏幕横条的位置
     XRSHoldTime,        // 灵动岛左边的时间
 };
-XRSHoldSpot XRSHoldSpotAt(CGPoint p, CGSize screen);
+// bar 是系统横条在屏幕上的位置
+XRSHoldSpot XRSHoldSpotAt(CGPoint p, CGSize screen, CGRect bar);
 
 // 按住后出现的一排图标
 static const CGFloat kXRSPickStepMin = 46;      // 手指换一格最少移动这么远

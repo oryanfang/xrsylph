@@ -217,6 +217,13 @@ int main(void) {
     NSArray *apps = @[@"a", @"b", @"c"];
     CHECK([XRSAppsRecentFirst(apps, @[]) isEqual:apps]);
     CHECK([XRSAppsRecentFirst(apps, @[@"x", @"c", @"b"]) isEqual:(@[@"c", @"a", @"b"])]);
+    // 四档：迷你和小已经到最窄，中间一档多一些，大是整屏宽度
+    CHECK(XRSLayoutWidth(0.30, 430) == 320 && XRSLayoutWidth(0.36, 430) == 320 && XRSLayoutWidth(0.46, 430) == 353 && XRSLayoutWidth(0.56, 430) == 430 && XRSLayoutWidth(0.62, 430) == 430);
+    [p setValuesForTesting:@{}];
+    CHECK(p.fitContent);
+    [p setValuesForTesting:@{kXRSFitContent: @0}];
+    CHECK(!p.fitContent);
+    CHECK(XRSLayoutWidth(0.36, 375) == 320 && XRSLayoutWidth(0.36, 320) == 320);
     // 图标排列：第一个在手指处，其余由近到远
     CHECK(XRSPickHome(5, 215, 430, 46) == 2 && [XRSPickOrder(@[@0, @1, @2, @3, @4], 2) isEqual:(@[@4, @2, @0, @1, @3])]);
     CHECK(XRSPickHome(2, 215, 430, 46) == 0 && [XRSPickOrder(@[@0, @1], 0) isEqual:(@[@0, @1])]);
@@ -256,10 +263,12 @@ int main(void) {
     CHECK(XRSPickMagnet(2, 1.6) == 2 && fabs(XRSPickMagnet(0.4999, 1.6) - XRSPickMagnet(0.5001, 1.6)) < 0.001);
     CHECK(XRSPickMagnet(1.2, 1.6) > 1 && XRSPickMagnet(1.2, 1.6) < 1.2 && fabs(XRSPickMagnet(0.8, 1.6) - 1) < 0.2 && fabs(XRSPickMagnet(1.3, 1) - 1.3) < 1e-9);
     CGSize screen = {430, 932};
-    CHECK(XRSHoldSpotAt(CGPointMake(215, 925), screen) == XRSHoldBottom);
-    CHECK(XRSHoldSpotAt(CGPointMake(215, 895), screen) == XRSHoldNowhere && XRSHoldSpotAt(CGPointMake(60, 925), screen) == XRSHoldNowhere);
-    CHECK(XRSHoldSpotAt(CGPointMake(75, 32), screen) == XRSHoldTime);
-    CHECK(XRSHoldSpotAt(CGPointMake(215, 32), screen) == XRSHoldNowhere && XRSHoldSpotAt(CGPointMake(360, 32), screen) == XRSHoldNowhere && XRSHoldSpotAt(CGPointMake(75, 70), screen) == XRSHoldNowhere);
+    CGRect bar = {{138.5, 919}, {153, 5}};
+#define SPOT(x, y) XRSHoldSpotAt(CGPointMake(x, y), screen, bar)
+    CHECK(SPOT(215, 925) == XRSHoldBottom && SPOT(215, 896) == XRSHoldBottom && SPOT(120, 921) == XRSHoldBottom && SPOT(310, 921) == XRSHoldBottom);
+    CHECK(SPOT(215, 890) == XRSHoldNowhere && SPOT(60, 925) == XRSHoldNowhere && SPOT(370, 925) == XRSHoldNowhere);
+    CHECK(SPOT(75, 32) == XRSHoldTime);
+    CHECK(SPOT(215, 32) == XRSHoldNowhere && SPOT(360, 32) == XRSHoldNowhere && SPOT(75, 70) == XRSHoldNowhere);
 
     printf("%d checks, %d failed\n", gTotal, gFailed);
     return gFailed ? 1 : 0;

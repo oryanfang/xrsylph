@@ -6,6 +6,11 @@ CGSize XRSCardSize(CGSize content, CGFloat scale) {
     return CGSizeMake(round(content.width * scale), round(content.height * scale));
 }
 
+static const CGFloat kTextScale = 0.56;     // 字缩小到多少，等于「大」这一档，所以「大」正好是整屏宽度
+CGFloat XRSLayoutWidth(CGFloat scale, CGFloat screenWidth) {
+    return MIN(screenWidth, MAX(320, round(screenWidth * scale / kTextScale)));
+}
+
 CGRect XRSResizedFrame(CGRect old, CGSize size, BOOL leftHandle) {
     CGFloat x = leftHandle ? CGRectGetMaxX(old) - size.width : old.origin.x;
     return CGRectMake(x, old.origin.y, size.width, size.height);
@@ -117,10 +122,11 @@ CGRect XRSDropWindowFrame(XRSDropSide side, CGFloat centerY, CGSize size, XRSBou
     return XRSDraggedFrame(CGRectMake(x, round(centerY - size.height / 2), size.width, size.height), b);
 }
 
-XRSHoldSpot XRSHoldSpotAt(CGPoint p, CGSize screen) {
-    // 横条约宽 153，离底边 8。手指报上来的位置常比看到的高一点，所以高度取到底部安全区那么高，App 的按钮不会放在这里
+XRSHoldSpot XRSHoldSpotAt(CGPoint p, CGSize screen, CGRect bar) {
+    // 对着横条按，手指报上来的位置常偏出去一点，所以四周放宽；再宽就碰到 App 底栏的按钮了
+    const CGFloat slack = 24;
     CGFloat fromCenter = p.x - screen.width / 2;
-    if (p.y >= screen.height - 32 && fabs(fromCenter) <= 77) return XRSHoldBottom;
+    if (p.y >= CGRectGetMinY(bar) - slack && fabs(p.x - CGRectGetMidX(bar)) <= bar.size.width / 2 + slack) return XRSHoldBottom;
     if (p.y <= 54 && fromCenter <= -68) return XRSHoldTime;     // 灵动岛半宽约 63
     return XRSHoldNowhere;
 }

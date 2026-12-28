@@ -15,11 +15,37 @@
 @interface UIScreen (XRSPrivate)
 - (id)displayIdentity;
 @end
+// 有的系统版本是类方法，有的是实例方法
+@protocol XRSPill
+- (CGFloat)suggestedEdgeSpacing;
+- (CGSize)suggestedSizeForContentWidth:(CGFloat)width;
+@end
 
 static NSTimeInterval sHold = 0.3;
-static const CGFloat kStill = 8;                // 按住时手指允许的抖动，超过就是在滑
+static const CGFloat kStill = 12;               // 按住时手指允许的抖动，超过就是在滑
 static const int kAttachTries = 5;
 static const NSUInteger kMaxRecent = 8;
+
+// 系统横条在哪。直接问系统该画多大、离底边多远，不找屏幕上的那一条：它可能被隐藏了
+static CGRect XRSHomeBar(void) {
+    static CGRect bar;
+    if (!CGRectIsEmpty(bar)) return bar;
+    CGSize screen = UIScreen.mainScreen.bounds.size, size = {153, 5};
+    CGFloat spacing = 8;
+    Class cls = NSClassFromString(@"MTLumaDodgePillView");
+    id<XRSPill> pill = (id)cls;
+    if (![(id)pill respondsToSelector:@selector(suggestedSizeForContentWidth:)]) pill = [cls new];
+    if ([(id)pill respondsToSelector:@selector(suggestedSizeForContentWidth:)] && [(id)pill respondsToSelector:@selector(suggestedEdgeSpacing)]) {
+        CGSize s = [pill suggestedSizeForContentWidth:screen.width];
+        CGFloat e = [pill suggestedEdgeSpacing];
+        XRSDebugLog(@"[hold] home bar %.1fx%.1f edge=%.1f", s.width, s.height, e);
+        if (s.width > 60 && s.width < screen.width && s.height > 1 && s.height < 20 && e >= 0 && e < 30) {
+            size = s;
+            spacing = e;
+        }
+    }
+    return bar = CGRectMake((screen.width - size.width) / 2, screen.height - spacing - size.height, size.width, size.height);
+}
 
 #pragma mark - 手势
 
@@ -31,6 +57,7 @@ static const NSUInteger kMaxRecent = 8;
 @implementation XRSHoldRecognizer {
     UITouch *_touch;
     CGPoint _start;
+    NSTimeInterval _downAt;
     NSUInteger _count;      // 每次触摸加一，让上一次的计时失效
 }
 
@@ -53,6 +80,7 @@ static const NSUInteger kMaxRecent = 8;
     }
     _touch = touches.anyObject;
     _start = _point = p;
+    _downAt = event.timestamp;
     NSUInteger count = ++_count;
     __weak XRSHoldRecognizer *weakSelf = self;
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(sHold * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
@@ -67,16 +95,21 @@ static const NSUInteger kMaxRecent = 8;
     if (self.state != UIGestureRecognizerStatePossible) {
         _point = p;
         self.state = UIGestureRecognizerStateChanged;
-    } else if (hypot(p.x - _start.x, p.y - _start.y) > kStill) self.state = UIGestureRecognizerStateFailed;
+    } else if (hypot(p.x - _start.x, p.y - _start.y) > kStill) {
+        XRSDebugLog(@"[hold] moved x=%.0f y=%.0f by %.0f,%.0f after %.2fs", _start.x, _start.y, p.x - _start.x, p.y - _start.y, event.timestamp - _downAt);
+        self.state = UIGestureRecognizerStateFailed;
+    }
 }
 
 - (void)touchesEnded:(NSSet<UITouch *> *)touches withEvent:(UIEvent *)event {
     if (!_touch || ![touches containsObject:_touch]) return;
+    if (self.state == UIGestureRecognizerStatePossible) XRSDebugLog(@"[hold] short x=%.0f y=%.0f %.2fs", _start.x, _start.y, event.timestamp - _downAt);
     self.state = self.state == UIGestureRecognizerStatePossible ? UIGestureRecognizerStateFailed : UIGestureRecognizerStateEnded;
 }
 
 - (void)touchesCancelled:(NSSet<UITouch *> *)touches withEvent:(UIEvent *)event {
     if (!_touch || ![touches containsObject:_touch]) return;
+    if (self.state == UIGestureRecognizerStatePossible) XRSDebugLog(@"[hold] taken x=%.0f y=%.0f %.2fs", _start.x, _start.y, event.timestamp - _downAt);
     self.state = self.state == UIGestureRecognizerStatePossible ? UIGestureRecognizerStateFailed : UIGestureRecognizerStateCancelled;
 }
 
@@ -92,6 +125,7 @@ static const NSUInteger kMaxRecent = 8;
 @implementation XRSHoldOpen {
     XRSHoldRecognizer *_recognizer;
     XRSAppPicker *_picker;
+    XRSHoldSpot _spot;          // 按下时在哪。按住期间手指会漂，不能到识别时再看
 }
 
 + (void)noteBundleID:(NSString *)bundleID {
@@ -136,13 +170,17 @@ static const NSUInteger kMaxRecent = 8;
         [[manager sharedInstance] addGestureRecognizer:self->_recognizer toDisplayWithIdentity:UIScreen.mainScreen.displayIdentity];
         BOOL ok = self->_recognizer.view != nil;
         XRSDebugLog(@"[hold] attached=%d", ok);
+        XRSHomeBar();
         if (!ok && tries > 1) [self attachWithTriesLeft:tries - 1];
     });
 }
 
 // 每次触摸都会问，先比位置，绝大多数触摸到这里就结束。按屏幕位置认，横条被隐藏时也能用
 - (BOOL)acceptsPoint:(CGPoint)p {
-    XRSHoldSpot spot = XRSHoldSpotAt(p, UIScreen.mainScreen.bounds.size);
+    XRSHoldSpot spot = XRSHoldSpotAt(p, UIScreen.mainScreen.bounds.size, XRSHomeBar());
+#if XRS_DEBUG
+    if (spot == XRSHoldNowhere && p.y > UIScreen.mainScreen.bounds.size.height - 60) XRSDebugLog(@"[hold] missed x=%.0f y=%.0f", p.x, p.y);
+#endif
     if (spot == XRSHoldNowhere) return NO;
     XRSPrefs *prefs = XRSPrefs.shared;
     if (!(spot == XRSHoldBottom ? prefs.holdBottom : prefs.holdTime)) return NO;
@@ -154,6 +192,7 @@ static const NSUInteger kMaxRecent = 8;
         XRSDebugLog(@"[hold] spot=%ld covered by %@ in %@", (long)spot, cover.class, cover.window.class);
         return NO;
     }
+    _spot = spot;
     return [self usableApps].count > 0;
 }
 
@@ -179,7 +218,7 @@ static const NSUInteger kMaxRecent = 8;
 - (void)held:(XRSHoldRecognizer *)g {
     switch (g.state) {
         case UIGestureRecognizerStateBegan: {
-            XRSHoldSpot spot = XRSHoldSpotAt(g.point, UIScreen.mainScreen.bounds.size);
+            XRSHoldSpot spot = _spot;
             NSArray *apps = [self usableApps];
             UIWindowScene *scene = XRSWindowController.shared.windowScene;
             XRSDebugLog(@"[hold] began spot=%ld apps=%lu", (long)spot, (unsigned long)apps.count);

@@ -8,6 +8,7 @@ NSString *const XRSLiveValueNotification = @"XRSLiveValueNotification";
 
 static CGFloat XRSCurrentValue(NSString *key) {
     XRSPrefs *p = XRSPrefs.shared;
+    if ([key isEqualToString:kXRSFitContent]) return p.fitContent;
     if ([key isEqualToString:kXRSTimeLayout]) return p.timeRow;
     if ([key isEqualToString:kXRSPickStyle]) return p.pickStyle;
     if ([key isEqualToString:kXRSPickTheme]) return p.pickTheme;

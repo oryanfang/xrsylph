@@ -5,6 +5,7 @@
 @interface XRSWindowController : NSObject
 @property (class, nonatomic, readonly) XRSWindowController *shared;
 @property (nonatomic, readonly) NSString *bundleID;     // 没有打开时为 nil
+@property (nonatomic, readonly) BOOL goingFull;          // 用户正把小窗放大成全屏
 
 - (void)openBundleID:(NSString *)bundleID;
 // 设置里的大小变了，正开着的小窗跟着变
@@ -23,7 +24,8 @@
 // 同上，带收走的动画，用户自己关闭时用
 - (void)closeSliding;
 // 系统要全屏打开小窗里的 App：只交还画面，前后台状态留给系统改，避免两边同时改
-- (void)handOffToSystem;
+// quiet 表示系统这次不放自己的打开动画
+- (void)handOffToSystemQuietly:(BOOL)quiet;
 - (BOOL)hostsScene:(id)scene;
 // 横幅、控制中心、通知中心盖在这个位置上时返回盖住的视图。gestureWindow 是系统手势所在的窗口，它总在最上面，不算
 - (UIView *)viewCoveringPoint:(CGPoint)point except:(UIWindow *)gestureWindow;

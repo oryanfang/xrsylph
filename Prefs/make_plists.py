@@ -73,6 +73,7 @@ PAGES = {
         {"cell": "PSStaticTextCell", "cellClass": "XRSHomeCell", "height": 200},
         group("大小"),
         presets("defaultScale", [0.30, 0.36, 0.46, 0.56], ["迷你", "小", "中", "大"], 0.36),
+        menu("显示内容", "fitContent", [1, 0], ["随大小变化", "固定比例"], 1),
         group(),
         link("允许的应用", "app.badge", detail="XRSAppListController", cell="XRSAppCountCell"),
         link("手势", "hand.draw", "Gestures"),
@@ -145,6 +146,7 @@ EN = {
     "浅色": "Light", "深色": "Dark",
     "松手打开上次的应用，滑动换一个，移开取消。": "Release to open the last app, slide to switch, move away to cancel.",
     "在所有应用的菜单中加入「小窗打开」。": "Adds “Open in Window” to the menu of every app.",
+    "显示内容": "Content", "随大小变化": "Fits Size", "固定比例": "Fixed Scale",
     "图标样式": "Icon Style", "底板颜色": "Panel Color", "时间排列": "Clock Layout",
     "手势": "Gestures", "关闭": "Close", "全屏": "Full Screen", "从底边或靠屏幕中间的侧边向外拖，振动后松手。":
         "Drag outward from the bottom or the side nearer the screen center, then release after the vibration.",
