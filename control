@@ -1,6 +1,6 @@
 Package: com.xyrith.xrsylph
 Name: xrsylph
-Version: 0.2.1
+Version: 0.3.2
 Architecture: iphoneos-arm64e
 Description: Preview release. Reply to messages in a floating window without leaving the current app. Portrait only for now. Only tested on iOS 17.3.1; requires a roothide jailbreak.
 Maintainer: xyrith

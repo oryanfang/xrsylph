@@ -20,7 +20,7 @@
 			<key>get</key>
 			<string>xrsVersionValue:</string>
 			<key>xrsValue</key>
-			<string>0.2.1</string>
+			<string>0.3.2</string>
 			<key>xrsVersion</key>
 			<true/>
 		</dict>

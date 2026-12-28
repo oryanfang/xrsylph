@@ -2,7 +2,7 @@
 
 **Reply in a floating window without leaving the app you're in** · [简体中文](README.zh-CN.md)
 
-A message arrives while you're watching a video or playing a game: ignore it, or leave what you're doing. With xrsylph, hold the notification banner, drag it to the side of the screen and let go. The app opens in a small window. Reply, push it away, carry on.
+A message arrives while you're watching a video or playing a game: ignore it, or leave what you're doing. With xrsylph, hold the notification banner, drag it to the side of the screen and let go. The app opens in a small window. Reply, push it away, carry on. With no new message, hold the bottom of the screen to open one.
 
 > **Preview release, portrait only for now.** Landscape is in the works and will come in a later update.
 
@@ -18,6 +18,9 @@ For **roothide** jailbreaks. Made for iOS 17 and **only tested on iPhone 15 Pro 
 
 1. Open Settings › xrsylph › Allowed Apps and check your messaging apps.
 2. When a message arrives, hold the banner, drag it to the left or right side of the screen and release.
+3. With no message, hold the bottom of the screen until the app icons appear, then release to open the last app you used. Slide to pick another, or move away to cancel.
+
+Under Gestures you can switch from the bottom of the screen to the clock at the top left. To open any app, touch and hold its Home Screen icon and choose Open in Window.
 
 To get a feel for it first, tap Try It on the home page. It shows a Clock banner you can drag.
 
@@ -31,15 +34,15 @@ To get a feel for it first, tap Try It on the home page. It shows a Clock banner
 
 Close and full screen use one gesture each by default; pick them under Gestures. To use several at once, turn on Advanced › Allow Multiple Gestures. Only the side facing the middle of the screen can be dragged.
 
-There are three keyboard styles (floating, attached, native) and four window sizes.
+There are three keyboard styles (floating, attached, native) and four window sizes. Under Content, Fixed Scale shrinks the whole app, and Fits Size shows more as the window gets bigger.
 
 ## Known limits
 
 - Portrait only.
-- The window only opens from a notification banner. Once closed, it takes another message to bring it back.
 - System keyboard only; third-party keyboards are not supported.
 - Whether the window lands in the conversation or on the app's home page is up to the app.
 - Launch Apps Early starts the app when a message arrives and uses more battery. You can turn it off under Advanced.
+- With Fits Size, some apps may not lay out correctly. Switch back to Fixed Scale if that happens.
 - The window closes when the phone locks.
 
 ## Privacy
