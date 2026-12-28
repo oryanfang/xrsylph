@@ -18,7 +18,6 @@ static const CGFloat kSingleIcon = 68, kSinglePanel = 96, kSingleStep = 48;
 static const CGFloat kBeyond = 12, kReturn = 18;        // 横排：越过整排再移开这么远算取消，往回一点就恢复
 static const CGFloat kEdge = 10.5, kTimeX = 75, kTimeY = 32;     // 从哪里展开：系统横条的位置，或时间的位置
 static const CGFloat kSeedWidth = 153, kSeedHeight = 5;     // 刚出现时的一条，底边那条最宽和系统横条一样；应用少、底板窄时更短，不然看不出拉开
-static const CGFloat kSpotlightRise = 64;
 static const CGFloat kVanish = 20, kSlide = 26, kFollow = 130;   // 弹簧快慢
 static const CGFloat kBlur = 16;
 
@@ -48,7 +47,6 @@ static void XRSSetBlur(UIView *view, CGFloat radius) {
 @implementation XRSAppPicker {
     UIWindow *_window;
     XRSPickStyle _style;
-    UIView *_shade;                     // 聚光：盖住画面的一层暗色
     UIView *_panel, *_panelShadow;      // 底板和它的影子
     UIView *_content, *_mark;           // 图标单独一层：出现时要整层模糊，底板不能跟着糊
     NSArray<NSString *> *_apps;         // 从左到右，或从上到下
@@ -67,7 +65,7 @@ static void XRSSetBlur(UIView *view, CGFloat radius) {
     UISelectionFeedbackGenerator *_feedback;
 }
 
-- (instancetype)initWithApps:(NSArray<NSString *> *)apps from:(CGPoint)point place:(XRSPickPlace)place style:(XRSPickStyle)style dark:(BOOL)dark windowScene:(UIWindowScene *)scene {
+- (instancetype)initWithApps:(NSArray<NSString *> *)apps from:(CGPoint)point place:(XRSPickPlace)place style:(XRSPickStyle)style theme:(UIUserInterfaceStyle)theme windowScene:(UIWindowScene *)scene {
     if (!(self = [super init])) return nil;
     CGSize screen = UIScreen.mainScreen.bounds.size;
     BOOL vertical = place == XRSPickTimeColumn, time = place != XRSPickBottom;
@@ -97,7 +95,7 @@ static void XRSSetBlur(UIView *view, CGFloat radius) {
     _window = [[UIWindow alloc] initWithWindowScene:scene];
     _window.windowLevel = UIWindowLevelNormal + 60;     // 在小窗之上
     _window.userInteractionEnabled = NO;
-    _window.overrideUserInterfaceStyle = dark ? UIUserInterfaceStyleDark : UIUserInterfaceStyleLight;    // 下面的系统颜色跟着它变
+    _window.overrideUserInterfaceStyle = theme;      // 下面的系统颜色跟着它变
     _window.rootViewController = [UIViewController new];
     UIView *root = _window.rootViewController.view;
     root.backgroundColor = UIColor.clearColor;
@@ -115,27 +113,20 @@ static void XRSSetBlur(UIView *view, CGFloat radius) {
     if (vertical) _cancel = MAX(kTimeCancelMin, _rest.x + size.width / 2 + kTimeCancel - point.x);
     else if (time) _cancel = MAX(kTimeCancelMin, _rest.y + size.height / 2 + kTimeCancel - point.y);
     else _cancel = fabs(_rest.y - point.y) + size.height / 2 + kBeyond;
-    if (style == XRSPickSpotlight) _seed = CGPointMake(centerX, _rest.y + (time ? -kSpotlightRise : kSpotlightRise));
-    else _seed = time ? CGPointMake(vertical ? kTimeX : _first, kTimeY) : CGPointMake(screen.width / 2, screen.height - kEdge);
-    if (style == XRSPickSpotlight) {
-        _shade = [[UIView alloc] initWithFrame:root.bounds];
-        _shade.backgroundColor = UIColor.blackColor;
-        [root addSubview:_shade];
-    } else {
-        // 「单个」的圆角和里面的图标同心，整排的照系统 Dock
-        _corner = single ? kSingleIcon * kIconCorner + (kSinglePanel - kSingleIcon) / 2 : XRSPickLook.icon * kPanelCorner * _fit;
-        _panelShadow = [UIView new];
-        _panelShadow.layer.shadowOpacity = 0.2;
-        _panelShadow.layer.shadowRadius = 26;
-        _panelShadow.layer.shadowOffset = CGSizeMake(0, 10);
-        _panel = [UIView new];
-        _panel.backgroundColor = UIColor.systemGray6Color;      // 用纯色：毛玻璃会混进后面画面的颜色，看着发脏
-        XRSDebugLog(@"[hold] dark=%d panel=%@ mark=%@", dark, [UIColor.systemGray6Color resolvedColorWithTraitCollection:_window.traitCollection], [UIColor.systemGray4Color resolvedColorWithTraitCollection:_window.traitCollection]);
-        _panel.layer.cornerCurve = kCACornerCurveContinuous;
-        _panel.clipsToBounds = YES;
-        [root addSubview:_panelShadow];
-        [root addSubview:_panel];
-    }
+    _seed = time ? CGPointMake(vertical ? kTimeX : _first, kTimeY) : CGPointMake(screen.width / 2, screen.height - kEdge);
+    // 「单个」的圆角和里面的图标同心，整排的照系统 Dock
+    _corner = single ? kSingleIcon * kIconCorner + (kSinglePanel - kSingleIcon) / 2 : XRSPickLook.icon * kPanelCorner * _fit;
+    _panelShadow = [UIView new];
+    _panelShadow.layer.shadowOpacity = 0.2;
+    _panelShadow.layer.shadowRadius = 26;
+    _panelShadow.layer.shadowOffset = CGSizeMake(0, 10);
+    _panel = [UIView new];
+    _panel.backgroundColor = UIColor.systemGray6Color;      // 用纯色：毛玻璃会混进后面画面的颜色，看着发脏
+    XRSDebugLog(@"[hold] theme=%ld dark=%d panel=%@ mark=%@", (long)theme, _window.traitCollection.userInterfaceStyle == UIUserInterfaceStyleDark, [UIColor.systemGray6Color resolvedColorWithTraitCollection:_window.traitCollection], [UIColor.systemGray4Color resolvedColorWithTraitCollection:_window.traitCollection]);
+    _panel.layer.cornerCurve = kCACornerCurveContinuous;
+    _panel.clipsToBounds = YES;
+    [root addSubview:_panelShadow];
+    [root addSubview:_panel];
     _content = [[UIView alloc] initWithFrame:(CGRect){CGPointZero, size}];
     if (style == XRSPickPanel) {
         CGFloat mark = (XRSPickLook.icon + XRSPickLook.mark * 2) * _fit;
@@ -150,12 +141,6 @@ static void XRSSetBlur(UIView *view, CGFloat radius) {
     for (NSString *bundleID in _apps) {
         UIImageView *icon = [[UIImageView alloc] initWithImage:XRSAppIcon(bundleID)];
         icon.bounds = CGRectMake(0, 0, side, side);
-        if (style == XRSPickSpotlight) {
-            icon.layer.shadowOpacity = 0.25;
-            icon.layer.shadowRadius = 14;
-            icon.layer.shadowOffset = CGSizeMake(0, 6);
-            icon.layer.shadowPath = [UIBezierPath bezierPathWithRoundedRect:icon.bounds cornerRadius:side * kIconCorner].CGPath;
-        }
         [_content addSubview:icon];
         [icons addObject:icon];
     }
@@ -205,15 +190,12 @@ static CGFloat XRSMix(CGFloat a, CGFloat b, CGFloat t) { return a + (b - a) * t;
     CGPoint center = CGPointMake(XRSMix(_seed.x, _rest.x, p), XRSMix(_seed.y, _rest.y, p));
     CGSize size = CGSizeMake(XRSMix(_vertical ? _size.width * 0.6 : MIN(_time ? 60 : kSeedWidth, _size.width * 0.4), _size.width, p), XRSMix(kSeedHeight, _size.height, p));
     CGFloat first = (XRSPickLook.pad + XRSPickLook.icon / 2) * _fit, spacing = (XRSPickLook.icon + XRSPickLook.gap) * _fit;
-    _shade.alpha = 0.38 * p;
-    if (_panel) {
-        CGRect frame = CGRectMake(center.x - size.width / 2, center.y - size.height / 2, size.width, size.height);
-        CGFloat corner = MIN(size.height / 2, _corner);
-        _panel.frame = _panelShadow.frame = frame;
-        _panel.layer.cornerRadius = corner;
-        _panelShadow.layer.shadowPath = [UIBezierPath bezierPathWithRoundedRect:(CGRect){CGPointZero, size} cornerRadius:corner].CGPath;
-        _panel.alpha = _panelShadow.alpha = MIN(1, p * 5);     // 起点没有横条，所以从透明里出来，很快就看得清
-    }
+    CGRect frame = CGRectMake(center.x - size.width / 2, center.y - size.height / 2, size.width, size.height);
+    CGFloat corner = MIN(size.height / 2, _corner);
+    _panel.frame = _panelShadow.frame = frame;
+    _panel.layer.cornerRadius = corner;
+    _panelShadow.layer.shadowPath = [UIBezierPath bezierPathWithRoundedRect:(CGRect){CGPointZero, size} cornerRadius:corner].CGPath;
+    _panel.alpha = _panelShadow.alpha = MIN(1, p * 5);     // 起点没有横条，所以从透明里出来，很快就看得清
     // 整排一起放大，图标边清晰边往两边让开
     _content.center = center;
     _content.transform = CGAffineTransformMakeScale(XRSMix(0.82, 1, c), XRSMix(0.82, 1, c));
@@ -225,10 +207,7 @@ static CGFloat XRSMix(CGFloat a, CGFloat b, CGFloat t) { return a + (b - a) * t;
         UIView *icon = _icons[i];
         CGFloat near = MAX(0, 1 - fabs(i - _focus.value));      // 离选中的位置有多近
         CGFloat along = first + i * spacing, scale = 1, alpha = 1;
-        if (_style == XRSPickSpotlight) {
-            scale = 0.9 + 0.22 * near;
-            alpha = 0.4 + 0.6 * near;
-        } else if (_style == XRSPickSingle) {
+        if (_style == XRSPickSingle) {
             // 旧的往一边模糊着退开，新的从另一边清晰起来
             along = kSinglePanel / 2 + (i - _focus.value) * kSingleStep;
             scale = 0.66 + 0.34 * near;

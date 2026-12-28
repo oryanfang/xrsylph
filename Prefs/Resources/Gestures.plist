@@ -12,79 +12,55 @@
 			<key>label</key>
 			<string>打开</string>
 			<key>footerText</key>
-			<string>按住底部或时间：出现应用图标后松手，打开上次用过的；滑到其他图标再松手，打开那个。移开再松手，取消。</string>
+			<string>松手打开上次的应用，滑动换一个，移开取消。</string>
 		</dict>
 		<dict>
 			<key>cell</key>
-			<string>PSSwitchCell</string>
+			<string>PSButtonCell</string>
+			<key>cellClass</key>
+			<string>XRSCheckCell</string>
 			<key>label</key>
 			<string>按住屏幕底部</string>
-			<key>key</key>
+			<key>xrsCheck</key>
 			<string>holdBottom</string>
-			<key>default</key>
-			<true/>
-			<key>defaults</key>
-			<string>com.xyrith.xrsylph</string>
-			<key>PostNotification</key>
-			<string>com.xyrith.xrsylph/prefschanged</string>
+			<key>xrsChoice</key>
+			<string>openGesture</string>
+			<key>xrsIndex</key>
+			<integer>0</integer>
 		</dict>
 		<dict>
 			<key>cell</key>
-			<string>PSSwitchCell</string>
+			<string>PSButtonCell</string>
+			<key>cellClass</key>
+			<string>XRSCheckCell</string>
 			<key>label</key>
 			<string>按住时间</string>
-			<key>key</key>
+			<key>xrsCheck</key>
 			<string>holdTime</string>
-			<key>default</key>
-			<true/>
-			<key>defaults</key>
-			<string>com.xyrith.xrsylph</string>
-			<key>PostNotification</key>
-			<string>com.xyrith.xrsylph/prefschanged</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSLinkListCell</string>
-			<key>detail</key>
-			<string>PSListItemsController</string>
-			<key>label</key>
-			<string>时间的排列</string>
-			<key>validValues</key>
-			<array>
-				<integer>0</integer>
-				<integer>1</integer>
-			</array>
-			<key>validTitles</key>
-			<array>
-				<string>竖排</string>
-				<string>横排</string>
-			</array>
-			<key>key</key>
-			<string>timeLayout</string>
-			<key>default</key>
+			<key>xrsChoice</key>
+			<string>openGesture</string>
+			<key>xrsIndex</key>
 			<integer>1</integer>
-			<key>defaults</key>
-			<string>com.xyrith.xrsylph</string>
-			<key>PostNotification</key>
-			<string>com.xyrith.xrsylph/prefschanged</string>
 		</dict>
 		<dict>
 			<key>cell</key>
-			<string>PSLinkListCell</string>
-			<key>detail</key>
-			<string>PSListItemsController</string>
+			<string>PSGroupCell</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSStaticTextCell</string>
+			<key>cellClass</key>
+			<string>XRSMenuCell</string>
 			<key>label</key>
 			<string>图标样式</string>
 			<key>validValues</key>
 			<array>
 				<integer>0</integer>
 				<integer>1</integer>
-				<integer>2</integer>
 			</array>
 			<key>validTitles</key>
 			<array>
 				<string>底板</string>
-				<string>聚光</string>
 				<string>单个</string>
 			</array>
 			<key>key</key>
@@ -98,29 +74,65 @@
 		</dict>
 		<dict>
 			<key>cell</key>
-			<string>PSLinkListCell</string>
-			<key>detail</key>
-			<string>PSListItemsController</string>
+			<string>PSStaticTextCell</string>
+			<key>cellClass</key>
+			<string>XRSMenuCell</string>
 			<key>label</key>
 			<string>底板颜色</string>
 			<key>validValues</key>
 			<array>
 				<integer>0</integer>
 				<integer>1</integer>
+				<integer>2</integer>
 			</array>
 			<key>validTitles</key>
 			<array>
+				<string>跟随系统</string>
 				<string>浅色</string>
 				<string>深色</string>
 			</array>
 			<key>key</key>
-			<string>pickColor</string>
+			<string>pickTheme</string>
 			<key>default</key>
 			<integer>0</integer>
 			<key>defaults</key>
 			<string>com.xyrith.xrsylph</string>
 			<key>PostNotification</key>
 			<string>com.xyrith.xrsylph/prefschanged</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSStaticTextCell</string>
+			<key>cellClass</key>
+			<string>XRSMenuCell</string>
+			<key>label</key>
+			<string>时间排列</string>
+			<key>validValues</key>
+			<array>
+				<integer>1</integer>
+				<integer>0</integer>
+			</array>
+			<key>validTitles</key>
+			<array>
+				<string>横排</string>
+				<string>竖排</string>
+			</array>
+			<key>key</key>
+			<string>timeLayout</string>
+			<key>default</key>
+			<integer>1</integer>
+			<key>defaults</key>
+			<string>com.xyrith.xrsylph</string>
+			<key>PostNotification</key>
+			<string>com.xyrith.xrsylph/prefschanged</string>
+			<key>xrsRequires</key>
+			<string>holdTime</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>footerText</key>
+			<string>在所有应用的菜单中加入「小窗打开」。</string>
 		</dict>
 		<dict>
 			<key>cell</key>
@@ -135,6 +147,42 @@
 			<string>com.xyrith.xrsylph</string>
 			<key>PostNotification</key>
 			<string>com.xyrith.xrsylph/prefschanged</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>label</key>
+			<string>全屏</string>
+			<key>footerText</key>
+			<string>从底边或靠屏幕中间的侧边向外拖，振动后松手。</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSButtonCell</string>
+			<key>cellClass</key>
+			<string>XRSCheckCell</string>
+			<key>label</key>
+			<string>拖侧边或底边</string>
+			<key>xrsCheck</key>
+			<string>pullFull</string>
+			<key>xrsChoice</key>
+			<string>fullGesture</string>
+			<key>xrsIndex</key>
+			<integer>0</integer>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSButtonCell</string>
+			<key>cellClass</key>
+			<string>XRSCheckCell</string>
+			<key>label</key>
+			<string>按住标题栏</string>
+			<key>xrsCheck</key>
+			<string>holdFull</string>
+			<key>xrsChoice</key>
+			<string>fullGesture</string>
+			<key>xrsIndex</key>
+			<integer>1</integer>
 		</dict>
 		<dict>
 			<key>cell</key>
@@ -167,43 +215,6 @@
 			<string>doubleTapClose</string>
 			<key>xrsChoice</key>
 			<string>closeGesture</string>
-			<key>xrsIndex</key>
-			<integer>1</integer>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSGroupCell</string>
-			<key>label</key>
-			<string>全屏</string>
-			<key>footerText</key>
-			<string>拖侧边或底边：按住小窗边缘往外拖，振动后松手。
-侧边只限靠屏幕中间的一侧。</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSButtonCell</string>
-			<key>cellClass</key>
-			<string>XRSCheckCell</string>
-			<key>label</key>
-			<string>拖侧边或底边</string>
-			<key>xrsCheck</key>
-			<string>pullFull</string>
-			<key>xrsChoice</key>
-			<string>fullGesture</string>
-			<key>xrsIndex</key>
-			<integer>0</integer>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSButtonCell</string>
-			<key>cellClass</key>
-			<string>XRSCheckCell</string>
-			<key>label</key>
-			<string>按住标题栏</string>
-			<key>xrsCheck</key>
-			<string>holdFull</string>
-			<key>xrsChoice</key>
-			<string>fullGesture</string>
 			<key>xrsIndex</key>
 			<integer>1</integer>
 		</dict>

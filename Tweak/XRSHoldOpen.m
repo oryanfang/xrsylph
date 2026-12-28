@@ -97,6 +97,8 @@ static const NSUInteger kMaxRecent = 8;
 + (void)noteBundleID:(NSString *)bundleID {
     NSArray<NSString *> *old = XRSPrefs.shared.recentApps;
     if (!bundleID || [old.firstObject isEqualToString:bundleID]) return;
+    // 图标菜单能打开任意应用，不在允许里的不会出现在图标栏，记下来只会挤掉别的
+    if (![XRSPrefs.shared.apps containsObject:bundleID]) return;
     NSMutableArray *recent = [old mutableCopy];
     [recent removeObject:bundleID];
     [recent insertObject:bundleID atIndex:0];
@@ -184,7 +186,7 @@ static const NSUInteger kMaxRecent = 8;
             if (!apps.count || !scene) return;
             [self releaseOtherGestures];
             [[[UIImpactFeedbackGenerator alloc] initWithStyle:UIImpactFeedbackStyleMedium] impactOccurred];
-            _picker = [[XRSAppPicker alloc] initWithApps:apps from:g.point place:spot == XRSHoldBottom ? XRSPickBottom : XRSPrefs.shared.timeRow ? XRSPickTimeRow : XRSPickTimeColumn style:XRSPrefs.shared.pickStyle dark:XRSPrefs.shared.pickDark windowScene:scene];
+            _picker = [[XRSAppPicker alloc] initWithApps:apps from:g.point place:spot == XRSHoldBottom ? XRSPickBottom : XRSPrefs.shared.timeRow ? XRSPickTimeRow : XRSPickTimeColumn style:XRSPrefs.shared.pickStyle theme:(UIUserInterfaceStyle)XRSPrefs.shared.pickTheme windowScene:scene];
             break;
         }
         case UIGestureRecognizerStateChanged:

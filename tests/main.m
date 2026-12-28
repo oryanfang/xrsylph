@@ -199,20 +199,21 @@ int main(void) {
     [p setValuesForTesting:@{kXRSCustomSize: @YES, kXRSDefaultScale: @0.43, kXRSHeightRatio: @0.9}];
     CHECK(p.defaultScale == 0.43 && p.heightRatio == 0.9);
 
-    // 主动打开
+    [p setValuesForTesting:@{kXRSCloseGesture: @2, kXRSFullGesture: @2}];
+    CHECK(p.pushClose && !p.doubleTapClose && p.pullFull && !p.holdFull);
+    // 主动打开：默认只有按住底部，允许多个手势后各自开关
     [p setValuesForTesting:@{}];
-    CHECK(p.holdBottom && p.holdTime && p.iconMenu && p.recentApps.count == 0 && p.pickStyle == XRSPickPanel && !p.pickDark);
-    CHECK(p.timeRow);
-    [p setValuesForTesting:@{kXRSTimeLayout: @0}];
-    CHECK(!p.timeRow);
-    [p setValuesForTesting:@{kXRSPickStyle: @2, kXRSPickColor: @1}];
-    CHECK(p.pickStyle == XRSPickSingle && p.pickDark);
-    [p setValuesForTesting:@{kXRSPickStyle: @9, kXRSPickColor: @4}];
-    CHECK(p.pickStyle == XRSPickPanel && !p.pickDark);
-    [p setValuesForTesting:@{kXRSEnabled: @NO}];
+    CHECK(p.holdBottom && !p.holdTime && p.iconMenu && p.recentApps.count == 0 && p.pickStyle == XRSPickPanel && p.pickTheme == 0 && p.timeRow);
+    [p setValuesForTesting:@{kXRSOpenGesture: @1, kXRSTimeLayout: @0, kXRSRecentApps: @"x"}];
+    CHECK(!p.holdBottom && p.holdTime && p.iconMenu && !p.timeRow && p.recentApps.count == 0);
+    [p setValuesForTesting:@{kXRSIconMenu: @NO, kXRSPickStyle: @1, kXRSPickTheme: @2}];
+    CHECK(p.holdBottom && !p.holdTime && !p.iconMenu && p.pickStyle == XRSPickSingle && p.pickTheme == 2);
+    [p setValuesForTesting:@{kXRSOpenGesture: @7, kXRSPickStyle: @9, kXRSPickTheme: @4}];
+    CHECK(p.holdBottom && p.pickStyle == XRSPickPanel && p.pickTheme == 0);
+    [p setValuesForTesting:@{kXRSMultiGestures: @YES, kXRSHoldBottom: @NO}];
+    CHECK(!p.holdBottom && p.holdTime && p.iconMenu);
+    [p setValuesForTesting:@{kXRSEnabled: @NO, kXRSMultiGestures: @YES}];
     CHECK(!p.holdBottom && !p.holdTime && !p.iconMenu);
-    [p setValuesForTesting:@{kXRSHoldBottom: @NO, kXRSRecentApps: @"x"}];
-    CHECK(!p.holdBottom && p.holdTime && p.recentApps.count == 0);
     NSArray *apps = @[@"a", @"b", @"c"];
     CHECK([XRSAppsRecentFirst(apps, @[]) isEqual:apps]);
     CHECK([XRSAppsRecentFirst(apps, @[@"x", @"c", @"b"]) isEqual:(@[@"c", @"a", @"b"])]);

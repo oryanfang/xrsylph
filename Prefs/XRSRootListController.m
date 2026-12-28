@@ -59,7 +59,7 @@ static UIImage *XRSIcon(NSString *symbol) {
         // 没选过刷新率时，显示的默认值要和插件实际用的一致
         if ([[s propertyForKey:@"key"] isEqualToString:kXRSFrameRate]) [s setProperty:UIScreen.mainScreen.maximumFramesPerSecond >= 120 ? @120 : @60 forKey:@"default"];
         NSString *requires = [s propertyForKey:@"xrsRequires"];
-        if ([requires isEqualToString:kXRSCustomSize] && !XRSPrefs.shared.customSize) {
+        if (requires && ![[XRSPrefs.shared valueForKey:requires] boolValue]) {
             [list removeObject:s];
             continue;
         }
@@ -94,9 +94,15 @@ static UIImage *XRSIcon(NSString *symbol) {
         return;
     }
     [tableView deselectRowAtIndexPath:indexPath animated:YES];
+    BOOL time = XRSPrefs.shared.holdTime;
     if (XRSPrefs.shared.multiGestures) XRSWritePref(key, @(![[XRSPrefs.shared valueForKey:key] boolValue]), YES);
     else XRSWritePref([s propertyForKey:@"xrsChoice"], [s propertyForKey:@"xrsIndex"], YES);
     [XRSPrefs.shared reload];
+    // 「时间排列」只在按住时间开着时显示，行数变了要整页重排
+    if (XRSPrefs.shared.holdTime != time) {
+        [self reloadSpecifiers];
+        return;
+    }
     for (PSSpecifier *other in self.specifiers) {
         NSString *k = [other propertyForKey:@"xrsCheck"];
         if (!k) continue;

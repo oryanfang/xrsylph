@@ -30,6 +30,10 @@ def slider(label, key, default, lo, hi):
 def presets(key, values, titles, default):
     return pref({"cell": "PSStaticTextCell", "cellClass": "XRSPresetCell", "validValues": values, "validTitles": titles, "height": 52}, key, default)
 
+# 右边显示当前选项，点一下弹出菜单，不用进下一页
+def menu(label, key, values, titles, default):
+    return pref({"cell": "PSStaticTextCell", "cellClass": "XRSMenuCell", "label": label, "validValues": values, "validTitles": titles}, key, default)
+
 def choice(label, key, values, titles, default):
     return pref({"cell": "PSLinkListCell", "detail": "PSListItemsController", "label": label, "validValues": values, "validTitles": titles}, key, default)
 
@@ -46,7 +50,8 @@ def button(label, action):
 
 
 def link(label, icon, plist=None, detail="XRSSubListController", cell=None):
-    d = {"cell": "PSLinkCell", "label": label, "detail": detail, "xrsIcon": icon}
+    d = {"cell": "PSLinkCell", "label": label, "detail": detail}
+    if icon: d["xrsIcon"] = icon
     if plist: d["plistName"] = plist
     if cell: d["cellClass"] = cell
     return d
@@ -78,19 +83,22 @@ PAGES = {
         link("关于", "info.circle", "About"),
     ]),
     "Gestures": ("手势", [
-        group("打开", "按住底部或时间：出现应用图标后松手，打开上次用过的；滑到其他图标再松手，打开那个。移开再松手，取消。"),
-        switch("按住屏幕底部", "holdBottom", True),
-        switch("按住时间", "holdTime", True),
-        choice("时间的排列", "timeLayout", [0, 1], ["竖排", "横排"], 1),
-        choice("图标样式", "pickStyle", [0, 1, 2], ["底板", "聚光", "单个"], 0),
-        choice("底板颜色", "pickColor", [0, 1], ["浅色", "深色"], 0),
+        group("打开", "松手打开上次的应用，滑动换一个，移开取消。"),
+        check("按住屏幕底部", "holdBottom", "openGesture", 0),
+        check("按住时间", "holdTime", "openGesture", 1),
+        # 按住底部或时间后出现的图标。单独一组，不和打勾的行混在一起
+        group(),
+        menu("图标样式", "pickStyle", [0, 1], ["底板", "单个"], 0),
+        menu("底板颜色", "pickTheme", [0, 1, 2], ["跟随系统", "浅色", "深色"], 0),
+        requires("holdTime", menu("时间排列", "timeLayout", [1, 0], ["横排", "竖排"], 1)),
+        group(None, "在所有应用的菜单中加入「小窗打开」。"),
         switch("长按桌面图标", "iconMenu", True),
+        group("全屏", "从底边或靠屏幕中间的侧边向外拖，振动后松手。"),
+        check("拖侧边或底边", "pullFull", "fullGesture", 0),
+        check("按住标题栏", "holdFull", "fullGesture", 1),
         group("关闭"),
         check("推出侧边", "pushClose", "closeGesture", 0),
         check("双击标题栏", "doubleTapClose", "closeGesture", 1),
-        group("全屏", "拖侧边或底边：按住小窗边缘往外拖，振动后松手。\n侧边只限靠屏幕中间的一侧。"),
-        check("拖侧边或底边", "pullFull", "fullGesture", 0),
-        check("按住标题栏", "holdFull", "fullGesture", 1),
     ]),
     # 自定义大小和拖角缩放有意放得深，首页不提：保留功能，但不引导使用
     "Advanced": ("高级", [
@@ -132,13 +140,14 @@ EN = {
     "大小": "Size", "迷你": "Mini", "小": "Small", "中": "Medium", "大": "Large",
     "允许的应用": "Allowed Apps", "建议只选聊天应用。": "Messaging apps are recommended.", "已选择": "Selected", "其他应用": "Other Apps",
     "打开": "Open", "按住屏幕底部": "Hold Bottom of Screen", "按住时间": "Hold the Clock", "长按桌面图标": "Home Screen Icon Menu",
-    "时间的排列": "Clock Layout", "竖排": "Vertical", "横排": "Horizontal",
-    "图标样式": "Icon Style", "底板": "Panel", "聚光": "Spotlight", "单个": "Single",
-    "底板颜色": "Panel Color", "浅色": "Light", "深色": "Dark",
-    "按住底部或时间：出现应用图标后松手，打开上次用过的；滑到其他图标再松手，打开那个。移开再松手，取消。":
-        "Hold the bottom of the screen or the clock until icons appear. Release to open the last used app, or slide to another icon and release. Move away and release to cancel.",
-    "手势": "Gestures", "关闭": "Close", "全屏": "Full Screen", "拖侧边或底边：按住小窗边缘往外拖，振动后松手。\n侧边只限靠屏幕中间的一侧。":
-        "Drag Side or Bottom Edge: touch the edge of the window, drag outward, and release after the vibration.\nOnly the side facing the middle of the screen works.",
+    "竖排": "Vertical", "横排": "Horizontal",
+    "底板": "Panel", "单个": "Single",
+    "浅色": "Light", "深色": "Dark",
+    "松手打开上次的应用，滑动换一个，移开取消。": "Release to open the last app, slide to switch, move away to cancel.",
+    "在所有应用的菜单中加入「小窗打开」。": "Adds “Open in Window” to the menu of every app.",
+    "图标样式": "Icon Style", "底板颜色": "Panel Color", "时间排列": "Clock Layout",
+    "手势": "Gestures", "关闭": "Close", "全屏": "Full Screen", "从底边或靠屏幕中间的侧边向外拖，振动后松手。":
+        "Drag outward from the bottom or the side nearer the screen center, then release after the vibration.",
     "推出侧边": "Push Off Screen", "双击标题栏": "Double-Tap Title Bar", "拖侧边或底边": "Drag Side or Bottom Edge", "按住标题栏": "Hold Title Bar",
     "键盘": "Keyboard", "悬浮": "Floating", "拼接": "Attached", "原生": "Native",
     "悬浮：可移动和缩放。\n拼接：接在小窗下方。\n原生：固定在屏幕底部。":

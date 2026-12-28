@@ -13,6 +13,10 @@ extern NSString *const XRSLiveValueNotification;
 @interface XRSPresetCell : PSTableCell
 @end
 
+// 名称在左，当前选项在右，点选项弹出菜单
+@interface XRSMenuCell : PSTableCell
+@end
+
 // 首页的示意图：按当前大小和高度画出小窗占屏幕多少
 @interface XRSPreviewCell : PSTableCell
 @end

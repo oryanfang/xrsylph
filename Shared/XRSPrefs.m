@@ -35,14 +35,17 @@ static CFStringRef const kDomain = (__bridge CFStringRef)XRS_DOMAIN;
 - (BOOL)dragResize { return self.customSize && [self numberForKey:kXRSDragResize fallback:@NO].boolValue; }
 - (BOOL)bannerBall { return self.enabled && [self numberForKey:kXRSBannerBall fallback:@YES].boolValue; }
 - (BOOL)prelaunch { return [self numberForKey:kXRSPrelaunch fallback:@YES].boolValue; }
-- (BOOL)holdBottom { return self.enabled && [self numberForKey:kXRSHoldBottom fallback:@YES].boolValue; }
-- (BOOL)holdTime { return self.enabled && [self numberForKey:kXRSHoldTime fallback:@YES].boolValue; }
+- (BOOL)holdBottom { return self.enabled && [self usesGesture:kXRSHoldBottom choice:kXRSOpenGesture index:0]; }
+- (BOOL)holdTime { return self.enabled && [self usesGesture:kXRSHoldTime choice:kXRSOpenGesture index:1]; }
 - (XRSPickStyle)pickStyle {
     NSInteger v = [self numberForKey:kXRSPickStyle fallback:@(XRSPickPanel)].integerValue;
     return v >= XRSPickPanel && v <= XRSPickSingle ? v : XRSPickPanel;
 }
 - (BOOL)timeRow { return [self numberForKey:kXRSTimeLayout fallback:@1].integerValue == 1; }
-- (BOOL)pickDark { return [self numberForKey:kXRSPickColor fallback:@0].integerValue == 1; }
+- (NSInteger)pickTheme {
+    NSInteger v = [self numberForKey:kXRSPickTheme fallback:@0].integerValue;
+    return v >= 0 && v <= 2 ? v : 0;
+}
 - (NSArray *)recentApps {
     id v = self.values[kXRSRecentApps];
     return [v isKindOfClass:NSArray.class] ? v : @[];

@@ -1,4 +1,4 @@
-// 长按主屏幕图标，菜单里多一项「小窗打开」。只对允许的应用显示。
+// 长按主屏幕图标，菜单里多一项「小窗打开」。这是用户自己点的，不会误开，所以不看允许的应用，全部显示。
 // 菜单项来自 SBIconView 的 applicationShortcutItems，点按后走 activateShortcut:…，认出自己的 type 再处理。
 #import <UIKit/UIKit.h>
 #import <objc/runtime.h>
@@ -35,7 +35,7 @@ static NSString *const kType = @"com.xyrith.xrsylph.open";
     if (!prefs.iconMenu || [self isEditing]) return items;
     SBIcon *icon = [self icon];
     NSString *bundleID = [icon respondsToSelector:@selector(applicationBundleID)] ? [icon applicationBundleID] : nil;
-    if (!bundleID || ![prefs.apps containsObject:bundleID]) return items;
+    if (!bundleID.length) return items;        // 文件夹、网页书签
     SBSApplicationShortcutItem *item = [NSClassFromString(@"SBSApplicationShortcutItem") new];
     [item setType:kType];
     [item setLocalizedTitle:prefs.chinese ? @"小窗打开" : @"Open in Window"];

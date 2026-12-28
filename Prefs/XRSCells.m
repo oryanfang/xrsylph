@@ -7,6 +7,10 @@
 NSString *const XRSLiveValueNotification = @"XRSLiveValueNotification";
 
 static CGFloat XRSCurrentValue(NSString *key) {
+    XRSPrefs *p = XRSPrefs.shared;
+    if ([key isEqualToString:kXRSTimeLayout]) return p.timeRow;
+    if ([key isEqualToString:kXRSPickStyle]) return p.pickStyle;
+    if ([key isEqualToString:kXRSPickTheme]) return p.pickTheme;
     return [key isEqualToString:kXRSHeightRatio] ? XRSPrefs.shared.heightRatio : XRSPrefs.shared.defaultScale;
 }
 
@@ -137,6 +141,76 @@ static CGFloat XRSCurrentValue(NSString *key) {
     [super layoutSubviews];
     CGRect b = self.contentView.bounds;
     _segments.frame = CGRectMake(16, (b.size.height - 32) / 2, b.size.width - 32, 32);
+}
+@end
+
+@implementation XRSMenuCell {
+    UILabel *_name;
+    UIButton *_button;
+}
+
+- (instancetype)initWithStyle:(UITableViewCellStyle)style reuseIdentifier:(NSString *)identifier specifier:(PSSpecifier *)specifier {
+    if ((self = [super initWithStyle:style reuseIdentifier:identifier specifier:specifier])) {
+        self.selectionStyle = UITableViewCellSelectionStyleNone;
+        _name = [UILabel new];
+        _name.font = [UIFont preferredFontForTextStyle:UIFontTextStyleBody];
+        UIButtonConfiguration *look = UIButtonConfiguration.plainButtonConfiguration;
+        look.image = [UIImage systemImageNamed:@"chevron.up.chevron.down" withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:11 weight:UIImageSymbolWeightMedium]];
+        look.imagePlacement = NSDirectionalRectEdgeTrailing;
+        look.imagePadding = 5;
+        look.contentInsets = NSDirectionalEdgeInsetsMake(0, 12, 0, 16);
+        look.baseForegroundColor = UIColor.secondaryLabelColor;
+        _button = [UIButton buttonWithConfiguration:look primaryAction:nil];
+        _button.showsMenuAsPrimaryAction = YES;
+        [self.contentView addSubview:_name];
+        [self.contentView addSubview:_button];
+    }
+    return self;
+}
+
+- (void)refreshCellContentsWithSpecifier:(PSSpecifier *)specifier {
+    [super refreshCellContentsWithSpecifier:specifier];
+    self.textLabel.hidden = YES;
+    _name.text = specifier.name;
+    [self showCurrent];
+}
+
+- (void)showCurrent {
+    NSString *key = [self.specifier propertyForKey:@"key"];
+    NSArray<NSNumber *> *values = [self.specifier propertyForKey:@"validValues"];
+    NSArray<NSString *> *titles = [self.specifier propertyForKey:@"validTitles"];
+    NSInteger current = (NSInteger)XRSCurrentValue(key);
+    NSMutableArray *actions = [NSMutableArray array];
+    __weak typeof(self) weakSelf = self;
+    for (NSUInteger i = 0; i < values.count; i++) {
+        NSNumber *value = values[i];
+        NSString *title = XRSL(titles[i]);
+        UIAction *action = [UIAction actionWithTitle:title image:nil identifier:nil handler:^(UIAction *a) {
+            XRSWritePref(key, value, YES);
+            [XRSPrefs.shared reload];
+            [weakSelf showCurrent];
+        }];
+        if (value.integerValue == current) {
+            action.state = UIMenuElementStateOn;
+            NSDictionary *font = @{NSFontAttributeName: [UIFont preferredFontForTextStyle:UIFontTextStyleBody]};
+            UIButtonConfiguration *look = _button.configuration;
+            look.attributedTitle = [[NSAttributedString alloc] initWithString:title attributes:font];
+            _button.configuration = look;
+        }
+        [actions addObject:action];
+    }
+    _button.menu = [UIMenu menuWithChildren:actions];
+    _button.accessibilityLabel = _name.text;
+    _button.accessibilityValue = _button.configuration.attributedTitle.string;
+    [self setNeedsLayout];
+}
+
+- (void)layoutSubviews {
+    [super layoutSubviews];
+    CGRect b = self.contentView.bounds;
+    CGFloat width = MIN(ceil([_button sizeThatFits:b.size].width), b.size.width * 0.6);
+    _button.frame = CGRectMake(b.size.width - width, 0, width, b.size.height);
+    _name.frame = CGRectMake(16, 0, b.size.width - width - 16, b.size.height);
 }
 @end
 

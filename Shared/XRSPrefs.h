@@ -25,6 +25,7 @@
 #define kXRSMultiGestures @"multiGestures"  // 默认每类手势只选一种，打开后可以同时用几种
 #define kXRSCloseGesture @"closeGesture"    // 单选：0 推出屏幕侧边，1 双击标题栏
 #define kXRSFullGesture @"fullGesture"      // 单选：0 拉动边缘，1 按住标题栏
+#define kXRSOpenGesture @"openGesture"      // 单选：0 按住屏幕底部，1 按住时间
 #define kXRSPushClose @"pushClose"          // 以下是多选时各自的开关
 #define kXRSDoubleTapClose @"doubleTapClose"
 #define kXRSPullFull @"pullFull"
@@ -32,7 +33,7 @@
 #define kXRSHoldBottom @"holdBottom"        // 按住屏幕底部选应用打开
 #define kXRSHoldTime @"holdTime"            // 按住时间，同上
 #define kXRSPickStyle @"pickStyle"          // XRSPickStyle
-#define kXRSPickColor @"pickColor"          // 0 浅色，1 深色
+#define kXRSPickTheme @"pickTheme"          // 0 跟随系统，1 浅色，2 深色，数值和 UIUserInterfaceStyle 一致
 #define kXRSTimeLayout @"timeLayout"        // 时间那边的排列：0 竖排，1 横排
 #define kXRSRecentApps @"recentApps"        // 开过小窗的应用，新的在前
 #define kXRSIconMenu @"iconMenu"            // 长按图标的菜单里加「小窗打开」
@@ -53,7 +54,6 @@ typedef NS_ENUM(NSInteger, XRSKeyboardStyle) {
 // 按住后图标出现的样子
 typedef NS_ENUM(NSInteger, XRSPickStyle) {
     XRSPickPanel,           // 一块底板，选中的后面有浅色底跟着滑
-    XRSPickSpotlight,       // 没有底板，画面变暗，选中的亮
     XRSPickSingle,          // 一次只显示一个，滑动时换成下一个
 };
 
@@ -70,7 +70,7 @@ typedef NS_ENUM(NSInteger, XRSPickStyle) {
 @property (nonatomic, readonly) BOOL holdBottom;
 @property (nonatomic, readonly) BOOL holdTime;
 @property (nonatomic, readonly) XRSPickStyle pickStyle;
-@property (nonatomic, readonly) BOOL pickDark;
+@property (nonatomic, readonly) NSInteger pickTheme;
 @property (nonatomic, readonly) BOOL timeRow;
 @property (nonatomic, readonly) NSArray<NSString *> *recentApps;
 @property (nonatomic, readonly) BOOL iconMenu;
