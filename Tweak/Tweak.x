@@ -2,8 +2,8 @@
 #import <notify.h>
 #import "XRSBootGuard.h"
 #import "XRSBanner.h"
-#import "XRSAppPicker.h"
 #import "XRSDebug.h"
+#import "XRSGeometry.h"
 #import "XRSHoldOpen.h"
 #import "XRSIconMenu.h"
 #import "XRSPrefs.h"
@@ -125,7 +125,7 @@ static BOOL XRSInterfacesAvailable(void) {
 
 #if XRS_DEBUG
 // 调试入口：往这个文件写命令，多条用分号隔开，按顺序执行，「wait 毫秒」表示等一会儿。
-// open 包名、drag left|right|out 包名、rate 0|1|2、slide、zones、grab drag|pull 点数、grab hold 秒数、close、full、launch 包名、check 包名、state、focus main|window、fit on|off、hold 按住秒数、pick 0|1、kb float|attach|native、level 数值
+// open 包名、drag left|right|out 包名、rate 0|1|2、slide、zones、grab drag|pull 点数、grab hold 秒数、close、full、launch 包名、check 包名、state、focus main|window、fit on|off、hold 按住秒数、look icon|gap|pad|mark|magnet|tall|away|speed 数值、kb float|attach|native、level 数值
 #define XRS_COMMAND_FILE @"/var/mobile/Library/Caches/com.xyrith.xrsylph.command"
 static void XRSRunCommands(NSArray<NSString *> *commands) {
     if (!commands.count) return;
@@ -150,8 +150,18 @@ static void XRSRunCommands(NSArray<NSString *> *commands) {
     else if ([name isEqualToString:@"focus"] && arg) [c debugFocusMainApp:[arg isEqualToString:@"main"]];
     else if ([name isEqualToString:@"kb"] && arg) [c debugKeyboardStyle:arg];
     else if ([name isEqualToString:@"hold"] && arg) [XRSHoldOpen debugHold:arg.doubleValue];
-    else if ([name isEqualToString:@"pick"] && arg) XRSDebugPickerStyle = arg.intValue;
-    else if ([name isEqualToString:@"fit"] && arg) [c debugKeepHeight:[arg isEqualToString:@"off"]];
+    else if ([name isEqualToString:@"look"] && parts.count > 2) {
+        CGFloat v = parts[2].doubleValue;
+        if (v >= 0 && [arg isEqualToString:@"tall"]) XRSPickLook.tall = v;
+        else if (v > 0 && [arg isEqualToString:@"icon"]) XRSPickLook.icon = v;
+        else if (v > 0 && [arg isEqualToString:@"gap"]) XRSPickLook.gap = v;
+        else if (v > 0 && [arg isEqualToString:@"pad"]) XRSPickLook.pad = v;
+        else if (v >= 0 && [arg isEqualToString:@"mark"]) XRSPickLook.mark = v;
+        else if (v >= 1 && [arg isEqualToString:@"magnet"]) XRSPickLook.magnet = v;
+        else if (v > 0 && [arg isEqualToString:@"away"]) XRSPickLook.away = v;
+        else if (v > 0 && [arg isEqualToString:@"speed"]) XRSPickLook.speed = v;
+        XRSDebugLog(@"[hold] look icon=%.0f gap=%.0f pad=%.0f mark=%.0f magnet=%.2f tall=%.0f away=%.0f speed=%.0f", XRSPickLook.icon, XRSPickLook.gap, XRSPickLook.pad, XRSPickLook.mark, XRSPickLook.magnet, XRSPickLook.tall, XRSPickLook.away, XRSPickLook.speed);
+    } else if ([name isEqualToString:@"fit"] && arg) [c debugKeepHeight:[arg isEqualToString:@"off"]];
     else if ([name isEqualToString:@"level"] && arg) [c debugWindowLevel:arg.doubleValue];
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(delay * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ XRSRunCommands(rest); });
 }

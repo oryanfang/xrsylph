@@ -37,6 +37,12 @@ static CFStringRef const kDomain = (__bridge CFStringRef)XRS_DOMAIN;
 - (BOOL)prelaunch { return [self numberForKey:kXRSPrelaunch fallback:@YES].boolValue; }
 - (BOOL)holdBottom { return self.enabled && [self numberForKey:kXRSHoldBottom fallback:@YES].boolValue; }
 - (BOOL)holdTime { return self.enabled && [self numberForKey:kXRSHoldTime fallback:@YES].boolValue; }
+- (XRSPickStyle)pickStyle {
+    NSInteger v = [self numberForKey:kXRSPickStyle fallback:@(XRSPickPanel)].integerValue;
+    return v >= XRSPickPanel && v <= XRSPickSingle ? v : XRSPickPanel;
+}
+- (BOOL)timeRow { return [self numberForKey:kXRSTimeLayout fallback:@1].integerValue == 1; }
+- (BOOL)pickDark { return [self numberForKey:kXRSPickColor fallback:@0].integerValue == 1; }
 - (NSArray *)recentApps {
     id v = self.values[kXRSRecentApps];
     return [v isKindOfClass:NSArray.class] ? v : @[];

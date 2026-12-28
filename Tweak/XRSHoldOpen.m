@@ -184,7 +184,7 @@ static const NSUInteger kMaxRecent = 8;
             if (!apps.count || !scene) return;
             [self releaseOtherGestures];
             [[[UIImpactFeedbackGenerator alloc] initWithStyle:UIImpactFeedbackStyleMedium] impactOccurred];
-            _picker = [[XRSAppPicker alloc] initWithApps:apps from:g.point below:spot == XRSHoldTime windowScene:scene];
+            _picker = [[XRSAppPicker alloc] initWithApps:apps from:g.point place:spot == XRSHoldBottom ? XRSPickBottom : XRSPrefs.shared.timeRow ? XRSPickTimeRow : XRSPickTimeColumn style:XRSPrefs.shared.pickStyle dark:XRSPrefs.shared.pickDark windowScene:scene];
             break;
         }
         case UIGestureRecognizerStateChanged:

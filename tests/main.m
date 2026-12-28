@@ -201,7 +201,14 @@ int main(void) {
 
     // 主动打开
     [p setValuesForTesting:@{}];
-    CHECK(p.holdBottom && p.holdTime && p.iconMenu && p.recentApps.count == 0);
+    CHECK(p.holdBottom && p.holdTime && p.iconMenu && p.recentApps.count == 0 && p.pickStyle == XRSPickPanel && !p.pickDark);
+    CHECK(p.timeRow);
+    [p setValuesForTesting:@{kXRSTimeLayout: @0}];
+    CHECK(!p.timeRow);
+    [p setValuesForTesting:@{kXRSPickStyle: @2, kXRSPickColor: @1}];
+    CHECK(p.pickStyle == XRSPickSingle && p.pickDark);
+    [p setValuesForTesting:@{kXRSPickStyle: @9, kXRSPickColor: @4}];
+    CHECK(p.pickStyle == XRSPickPanel && !p.pickDark);
     [p setValuesForTesting:@{kXRSEnabled: @NO}];
     CHECK(!p.holdBottom && !p.holdTime && !p.iconMenu);
     [p setValuesForTesting:@{kXRSHoldBottom: @NO, kXRSRecentApps: @"x"}];
@@ -210,25 +217,46 @@ int main(void) {
     CHECK([XRSAppsRecentFirst(apps, @[]) isEqual:apps]);
     CHECK([XRSAppsRecentFirst(apps, @[@"x", @"c", @"b"]) isEqual:(@[@"c", @"a", @"b"])]);
     // 图标排列：第一个在手指处，其余由近到远
-    CHECK(XRSPickHome(5, 215, 430) == 2 && [XRSPickOrder(@[@0, @1, @2, @3, @4], 2) isEqual:(@[@4, @2, @0, @1, @3])]);
-    CHECK(XRSPickHome(2, 215, 430) == 0 && [XRSPickOrder(@[@0, @1], 0) isEqual:(@[@0, @1])]);
-    CHECK(XRSPickHome(4, 75, 430) == 0 && [XRSPickOrder(@[@0, @1, @2, @3], 0) isEqual:(@[@0, @1, @2, @3])]);
-    // 底部和时间两处，任意按下的位置、数量和手指位置，图标都在屏幕里、不重叠、顺序不乱
+    CHECK(XRSPickHome(5, 215, 430, 46) == 2 && [XRSPickOrder(@[@0, @1, @2, @3, @4], 2) isEqual:(@[@4, @2, @0, @1, @3])]);
+    CHECK(XRSPickHome(2, 215, 430, 46) == 0 && [XRSPickOrder(@[@0, @1], 0) isEqual:(@[@0, @1])]);
+    CHECK(XRSPickHome(4, 75, 430, 46) == 0 && [XRSPickOrder(@[@0, @1, @2, @3], 0) isEqual:(@[@0, @1, @2, @3])]);
+    // 底部横排，任意按下的位置、数量和手指位置，图标都在屏幕里、不重叠、顺序不乱
     BOOL good = YES;
-    for (int spot = 0; spot < 2; spot++) for (int x = spot ? 10 : 130; x <= (spot ? 147 : 300); x++) for (int n = 1; n <= 8; n++) {
-        NSInteger count = XRSPickCount(n, x, 430), home = XRSPickHome(count, x, 430);
+    for (int x = 138; x <= 292; x++) for (int n = 1; n <= 8; n++) {
+        NSInteger count = XRSPickCount(n, x, 430);
+        CGFloat step = XRSPickStep(count, x, 430);
+        NSInteger home = XRSPickHome(count, x, 430, step);
         if (count < 1 || count > n || home < 0 || home >= count) good = NO;
-        for (CGFloat f = 0; f <= count - 1; f += 0.1) for (NSInteger i = 0; i < count; i++) {
-            XRSPickItem a = XRSPickItemAt(i, f, x + (f - home) * kXRSPickSpacing), b = XRSPickItemAt(i + 1, f, x + (f - home) * kXRSPickSpacing);
-            if (b.x - a.x < 23 * (a.scale + b.scale) + 1) good = NO;
-            if (x >= 54 && (a.x - 23 * a.scale < 0 || a.x + 23 * a.scale > 430)) good = NO;
+        // 每一格手指都够得到，整排连同底板都在屏幕里
+        if (x - home * step < 0 && home > 0) good = NO;
+        if (x + (count - 1 - home) * step > 430) good = NO;
+        if (count < MIN(n, kXRSPickMax)) good = NO;
+        if (XRSPickWidth(count) * XRSPickFit(count, 430) > 430 - kXRSPickEdge * 2 + 0.01) good = NO;
+    }
+    CHECK(good);
+    // 时间那边：不管按在哪，按下时是第一格，往前不倒退、不跳，追上后手指在哪格就是哪格
+    good = YES;
+    for (int start = 10; start <= 147; start++) {
+        if (XRSPickPointed(start, start, 48.5, 64.5) > 0.001) good = NO;
+        CGFloat last = -1;
+        for (int x = start; x <= 420; x++) {
+            CGFloat f = MAX(0, XRSPickPointed(x, start, 48.5, 64.5));
+            if (f < last || (last >= 0 && f - last > 0.05)) good = NO;
+            if (x > 48.5 + 64.5 * 4 && fabs(f - (x - 48.5) / 64.5) > 0.001) good = NO;
+            last = f;
         }
     }
     CHECK(good);
-    CHECK(XRSPickIndex(0.55, 0) == 0 && XRSPickIndex(0.65, 0) == 1 && XRSPickIndex(0.45, 1) == 1 && XRSPickIndex(1.3, -1) == 1);
+    // 平时手指和图标走得一样远
+    CHECK(XRSPickStep(2, 215, 430) == XRSPickLook.icon + XRSPickLook.gap && XRSPickStep(4, 215, 430) == XRSPickLook.icon + XRSPickLook.gap);
+    CHECK(XRSPickFit(1, 430) == 1 && XRSPickFit(4, 430) == 1 && XRSPickFit(5, 430) > 0.9 && XRSPickFit(7, 430) > 0.65);
+    CHECK(XRSPickIndex(0.52, 0) == 0 && XRSPickIndex(0.58, 0) == 1 && XRSPickIndex(0.48, 1) == 1 && XRSPickIndex(1.3, -1) == 1);
+    // 吸力：停在图标上时不动，过中线时连续，靠近图标时比手指更靠近
+    CHECK(XRSPickMagnet(2, 1.6) == 2 && fabs(XRSPickMagnet(0.4999, 1.6) - XRSPickMagnet(0.5001, 1.6)) < 0.001);
+    CHECK(XRSPickMagnet(1.2, 1.6) > 1 && XRSPickMagnet(1.2, 1.6) < 1.2 && fabs(XRSPickMagnet(0.8, 1.6) - 1) < 0.2 && fabs(XRSPickMagnet(1.3, 1) - 1.3) < 1e-9);
     CGSize screen = {430, 932};
     CHECK(XRSHoldSpotAt(CGPointMake(215, 925), screen) == XRSHoldBottom);
-    CHECK(XRSHoldSpotAt(CGPointMake(215, 900), screen) == XRSHoldNowhere && XRSHoldSpotAt(CGPointMake(60, 925), screen) == XRSHoldNowhere);
+    CHECK(XRSHoldSpotAt(CGPointMake(215, 895), screen) == XRSHoldNowhere && XRSHoldSpotAt(CGPointMake(60, 925), screen) == XRSHoldNowhere);
     CHECK(XRSHoldSpotAt(CGPointMake(75, 32), screen) == XRSHoldTime);
     CHECK(XRSHoldSpotAt(CGPointMake(215, 32), screen) == XRSHoldNowhere && XRSHoldSpotAt(CGPointMake(360, 32), screen) == XRSHoldNowhere && XRSHoldSpotAt(CGPointMake(75, 70), screen) == XRSHoldNowhere);
 

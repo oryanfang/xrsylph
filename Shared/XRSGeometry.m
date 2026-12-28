@@ -118,23 +118,37 @@ CGRect XRSDropWindowFrame(XRSDropSide side, CGFloat centerY, CGSize size, XRSBou
 }
 
 XRSHoldSpot XRSHoldSpotAt(CGPoint p, CGSize screen) {
+    // 横条约宽 153，离底边 8。手指报上来的位置常比看到的高一点，所以高度取到底部安全区那么高，App 的按钮不会放在这里
     CGFloat fromCenter = p.x - screen.width / 2;
-    if (p.y >= screen.height - 24 && fabs(fromCenter) <= 85) return XRSHoldBottom;
+    if (p.y >= screen.height - 32 && fabs(fromCenter) <= 77) return XRSHoldBottom;
     if (p.y <= 54 && fromCenter <= -68) return XRSHoldTime;     // 灵动岛半宽约 63
     return XRSHoldNowhere;
 }
 
-static const CGFloat kPickMargin = 54;      // 最边上的图标中心离屏幕边缘至少这么远，算上放大和被推开的部分
-static const CGFloat kPickGrow = 0.42, kPickSpread = 0.34, kPickWidth = 0.75;
+static const CGFloat kPickMargin = 30;      // 选最边上那格时，手指离屏幕边缘至少这么远
 
-static NSInteger XRSPickRoom(CGFloat distance) { return MAX(0, (NSInteger)floor((distance - kPickMargin) / kXRSPickSpacing)); }
+static NSInteger XRSPickRoom(CGFloat distance, CGFloat step) { return MAX(0, (NSInteger)floor((distance - kPickMargin) / step)); }
 
-NSInteger XRSPickCount(NSInteger count, CGFloat x, CGFloat width) { return MIN(count, 1 + XRSPickRoom(x) + XRSPickRoom(width - x)); }
+static NSInteger XRSPickReach(CGFloat x, CGFloat width, CGFloat step) { return 1 + XRSPickRoom(x, step) + XRSPickRoom(width - x, step); }
 
-NSInteger XRSPickHome(NSInteger count, CGFloat x, CGFloat width) {
-    NSInteger others = MAX(0, count - 1), left = MIN(others / 2, XRSPickRoom(x));
-    NSInteger right = MIN(others - left, XRSPickRoom(width - x));
-    return MIN(others - right, XRSPickRoom(x));
+// 照系统 Dock 的比例：图标 64、空隙 34.7、四周 21、圆角 41，整体缩到图标 56
+XRSPickLookValues XRSPickLook = {.icon = 56, .gap = 30, .pad = 18, .mark = 4, .magnet = 1.25, .tall = 0, .away = 190, .speed = 20};
+
+CGFloat XRSPickWidth(NSInteger count) { return count * XRSPickLook.icon + (count - 1) * XRSPickLook.gap + XRSPickLook.pad * 2; }
+
+CGFloat XRSPickFit(NSInteger count, CGFloat width) { return MIN(1, (width - kXRSPickEdge * 2) / XRSPickWidth(count)); }
+
+NSInteger XRSPickCount(NSInteger count, CGFloat x, CGFloat width) { return MIN(MIN(count, kXRSPickMax), XRSPickReach(x, width, kXRSPickStepMin)); }
+
+CGFloat XRSPickStep(NSInteger count, CGFloat x, CGFloat width) {
+    CGFloat spacing = (XRSPickLook.icon + XRSPickLook.gap) * XRSPickFit(count, width);
+    return XRSPickReach(x, width, spacing) >= count ? spacing : MIN(spacing, kXRSPickStepMin);
+}
+
+NSInteger XRSPickHome(NSInteger count, CGFloat x, CGFloat width, CGFloat step) {
+    NSInteger others = MAX(0, count - 1), left = MIN(others / 2, XRSPickRoom(x, step));
+    NSInteger right = MIN(others - left, XRSPickRoom(width - x, step));
+    return MIN(others - right, XRSPickRoom(x, step));
 }
 
 NSArray *XRSPickOrder(NSArray *items, NSInteger home) {
@@ -155,14 +169,21 @@ NSArray *XRSPickOrder(NSArray *items, NSInteger home) {
     return out;
 }
 
-XRSPickItem XRSPickItemAt(NSInteger index, CGFloat focus, CGFloat fingerX) {
-    CGFloat u = index - focus;
-    // 位置是放大曲线的累积，手指移动时每个图标都平滑地让开
-    CGFloat push = kPickSpread * kPickWidth * sqrt(M_PI / 2) * erf(u / (kPickWidth * M_SQRT2));
-    return (XRSPickItem){fingerX + kXRSPickSpacing * (u + push), 1 + kPickGrow * exp(-u * u / (2 * kPickWidth * kPickWidth))};
+CGFloat XRSPickPointed(CGFloat finger, CGFloat start, CGFloat first, CGFloat step) {
+    CGFloat offset = (start - first) / step;
+    if (offset <= 0) return (finger - first) / step;
+    // 在某一格的中心追上。选得够远，追的时候最多比手指快一倍，不然动一点就窜过去
+    CGFloat meet = ceil(offset * 2);
+    CGFloat at = (finger - first) / step;
+    return at >= meet ? at : MAX(0, (at - offset) / (meet - offset) * meet);
+}
+
+CGFloat XRSPickMagnet(CGFloat finger, CGFloat strength) {
+    CGFloat cell = round(finger), d = finger - cell;
+    return cell + copysign(pow(fabs(d) * 2, MAX(1, strength)) / 2, d);
 }
 
 NSInteger XRSPickIndex(CGFloat focus, NSInteger current) {
-    if (current >= 0 && fabs(focus - current) < 0.62) return current;
+    if (current >= 0 && fabs(focus - current) < 0.54) return current;
     return lround(focus);
 }

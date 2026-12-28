@@ -63,16 +63,36 @@ typedef NS_ENUM(NSInteger, XRSHoldSpot) {
 };
 XRSHoldSpot XRSHoldSpotAt(CGPoint p, CGSize screen);
 
-// 按住后出现的一排图标。格子间距固定，手指移动一个间距就换一格
-static const CGFloat kXRSPickSpacing = 58;
-typedef struct { CGFloat x, scale; } XRSPickItem;
-// 手指在 x 时最多排得下几个，不超过 count
+// 按住后出现的一排图标
+static const CGFloat kXRSPickStepMin = 46;      // 手指换一格最少移动这么远
+// 整排的样子。应用多、放不下时一起按比例缩小，见 XRSPickFit。不写成常量，调试命令可以不注销就改
+typedef struct {
+    CGFloat icon, gap, pad;     // 图标大小、图标之间的空隙、四周的留白
+    CGFloat mark;               // 选中图标后面的底，每边比图标宽这么多。太宽会贴着旁边的图标，显得挤
+    CGFloat magnet;             // 图标对选中底的吸力，见 XRSPickMagnet
+    CGFloat tall;               // 底板上下比四周的留白再多出来的部分
+    CGFloat away;               // 整排中心离屏幕底边多远，不被拇指挡住
+    CGFloat speed;              // 展开的弹簧快慢，越大越快
+} XRSPickLookValues;
+extern XRSPickLookValues XRSPickLook;
+static const CGFloat kXRSPickEdge = 14;         // 底板离屏幕边缘至少这么远
+static const NSInteger kXRSPickMax = 7;         // 再多图标就太小了
+// 不缩小时底板的宽度，一格时也就是高度
+CGFloat XRSPickWidth(NSInteger count);
+// 放得下时是 1，放不下时整排缩小到刚好放下
+CGFloat XRSPickFit(NSInteger count, CGFloat width);
+// 手指在 x 时最多够得到几个，不超过 count 和 kXRSPickMax
 NSInteger XRSPickCount(NSInteger count, CGFloat x, CGFloat width);
 // 手指所在的是左起第几格：尽量两边一样多，靠边时多出来的放到另一边
-NSInteger XRSPickHome(NSInteger count, CGFloat x, CGFloat width);
+NSInteger XRSPickHome(NSInteger count, CGFloat x, CGFloat width, CGFloat step);
+// 手指移动多远换一格：和图标的间距一样，手指走多少选中的就走多少；按得太靠边、够不到最后一格时才缩短
+CGFloat XRSPickStep(NSInteger count, CGFloat x, CGFloat width);
 // 换成从左到右的顺序：第一个放在 home，其余离手指由近到远，先右后左
 NSArray *XRSPickOrder(NSArray *items, NSInteger home);
-// focus 是放大的中心，fingerX 是它在屏幕上的位置。离中心越近越大，旁边的被推开
-XRSPickItem XRSPickItemAt(NSInteger index, CGFloat focus, CGFloat fingerX);
+// 图标在手指下面时，手指指着第几格，带小数。first 是第一格的位置，start 是按下的位置。
+// 按下时一定是第一格：start 已经越过第一格时，用接下来的一小段路追上，之后手指在哪格就是哪格
+CGFloat XRSPickPointed(CGFloat finger, CGFloat start, CGFloat first, CGFloat step);
+// 选中的底停在哪，单位是格。strength 为 1 时完全跟着手指，越大越靠向最近的图标；到两格中线时总是连续的，不跳
+CGFloat XRSPickMagnet(CGFloat finger, CGFloat strength);
 // 选中哪一格。过了中线再多走一点才换，停在两格中间时不来回跳
 NSInteger XRSPickIndex(CGFloat focus, NSInteger current);

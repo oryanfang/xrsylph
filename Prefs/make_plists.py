@@ -78,9 +78,12 @@ PAGES = {
         link("关于", "info.circle", "About"),
     ]),
     "Gestures": ("手势", [
-        group("打开", "按住底部或时间：出现应用图标后松手，打开上次用过的；滑到其他图标再松手，打开那个。"),
+        group("打开", "按住底部或时间：出现应用图标后松手，打开上次用过的；滑到其他图标再松手，打开那个。移开再松手，取消。"),
         switch("按住屏幕底部", "holdBottom", True),
         switch("按住时间", "holdTime", True),
+        choice("时间的排列", "timeLayout", [0, 1], ["竖排", "横排"], 1),
+        choice("图标样式", "pickStyle", [0, 1, 2], ["底板", "聚光", "单个"], 0),
+        choice("底板颜色", "pickColor", [0, 1], ["浅色", "深色"], 0),
         switch("长按桌面图标", "iconMenu", True),
         group("关闭"),
         check("推出侧边", "pushClose", "closeGesture", 0),
@@ -129,8 +132,11 @@ EN = {
     "大小": "Size", "迷你": "Mini", "小": "Small", "中": "Medium", "大": "Large",
     "允许的应用": "Allowed Apps", "建议只选聊天应用。": "Messaging apps are recommended.", "已选择": "Selected", "其他应用": "Other Apps",
     "打开": "Open", "按住屏幕底部": "Hold Bottom of Screen", "按住时间": "Hold the Clock", "长按桌面图标": "Home Screen Icon Menu",
-    "按住底部或时间：出现应用图标后松手，打开上次用过的；滑到其他图标再松手，打开那个。":
-        "Hold the bottom of the screen or the clock until icons appear. Release to open the last used app, or slide to another icon and release.",
+    "时间的排列": "Clock Layout", "竖排": "Vertical", "横排": "Horizontal",
+    "图标样式": "Icon Style", "底板": "Panel", "聚光": "Spotlight", "单个": "Single",
+    "底板颜色": "Panel Color", "浅色": "Light", "深色": "Dark",
+    "按住底部或时间：出现应用图标后松手，打开上次用过的；滑到其他图标再松手，打开那个。移开再松手，取消。":
+        "Hold the bottom of the screen or the clock until icons appear. Release to open the last used app, or slide to another icon and release. Move away and release to cancel.",
     "手势": "Gestures", "关闭": "Close", "全屏": "Full Screen", "拖侧边或底边：按住小窗边缘往外拖，振动后松手。\n侧边只限靠屏幕中间的一侧。":
         "Drag Side or Bottom Edge: touch the edge of the window, drag outward, and release after the vibration.\nOnly the side facing the middle of the screen works.",
     "推出侧边": "Push Off Screen", "双击标题栏": "Double-Tap Title Bar", "拖侧边或底边": "Drag Side or Bottom Edge", "按住标题栏": "Hold Title Bar",

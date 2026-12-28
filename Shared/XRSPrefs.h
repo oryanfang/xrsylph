@@ -31,6 +31,9 @@
 #define kXRSHoldFull @"holdFull"
 #define kXRSHoldBottom @"holdBottom"        // 按住屏幕底部选应用打开
 #define kXRSHoldTime @"holdTime"            // 按住时间，同上
+#define kXRSPickStyle @"pickStyle"          // XRSPickStyle
+#define kXRSPickColor @"pickColor"          // 0 浅色，1 深色
+#define kXRSTimeLayout @"timeLayout"        // 时间那边的排列：0 竖排，1 横排
 #define kXRSRecentApps @"recentApps"        // 开过小窗的应用，新的在前
 #define kXRSIconMenu @"iconMenu"            // 长按图标的菜单里加「小窗打开」
 #define kXRSFrameRate @"frameRate"          // 拖动和动画的刷新率，60 或 120；没选过时看屏幕支持多少
@@ -47,6 +50,13 @@ typedef NS_ENUM(NSInteger, XRSKeyboardStyle) {
     XRSKeyboardNative,      // 系统大小，固定在屏幕底部
 };
 
+// 按住后图标出现的样子
+typedef NS_ENUM(NSInteger, XRSPickStyle) {
+    XRSPickPanel,           // 一块底板，选中的后面有浅色底跟着滑
+    XRSPickSpotlight,       // 没有底板，画面变暗，选中的亮
+    XRSPickSingle,          // 一次只显示一个，滑动时换成下一个
+};
+
 @interface XRSPrefs : NSObject
 @property (class, nonatomic, readonly) XRSPrefs *shared;
 @property (nonatomic, readonly) BOOL enabled;
@@ -59,6 +69,9 @@ typedef NS_ENUM(NSInteger, XRSKeyboardStyle) {
 @property (nonatomic, readonly) BOOL chinese;       // 已经算上「跟随系统」
 @property (nonatomic, readonly) BOOL holdBottom;
 @property (nonatomic, readonly) BOOL holdTime;
+@property (nonatomic, readonly) XRSPickStyle pickStyle;
+@property (nonatomic, readonly) BOOL pickDark;
+@property (nonatomic, readonly) BOOL timeRow;
 @property (nonatomic, readonly) NSArray<NSString *> *recentApps;
 @property (nonatomic, readonly) BOOL iconMenu;
 @property (nonatomic, readonly) XRSKeyboardStyle keyboardStyle;

@@ -12,7 +12,7 @@
 			<key>label</key>
 			<string>打开</string>
 			<key>footerText</key>
-			<string>按住底部或时间：出现应用图标后松手，打开上次用过的；滑到其他图标再松手，打开那个。</string>
+			<string>按住底部或时间：出现应用图标后松手，打开上次用过的；滑到其他图标再松手，打开那个。移开再松手，取消。</string>
 		</dict>
 		<dict>
 			<key>cell</key>
@@ -37,6 +37,86 @@
 			<string>holdTime</string>
 			<key>default</key>
 			<true/>
+			<key>defaults</key>
+			<string>com.xyrith.xrsylph</string>
+			<key>PostNotification</key>
+			<string>com.xyrith.xrsylph/prefschanged</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSLinkListCell</string>
+			<key>detail</key>
+			<string>PSListItemsController</string>
+			<key>label</key>
+			<string>时间的排列</string>
+			<key>validValues</key>
+			<array>
+				<integer>0</integer>
+				<integer>1</integer>
+			</array>
+			<key>validTitles</key>
+			<array>
+				<string>竖排</string>
+				<string>横排</string>
+			</array>
+			<key>key</key>
+			<string>timeLayout</string>
+			<key>default</key>
+			<integer>1</integer>
+			<key>defaults</key>
+			<string>com.xyrith.xrsylph</string>
+			<key>PostNotification</key>
+			<string>com.xyrith.xrsylph/prefschanged</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSLinkListCell</string>
+			<key>detail</key>
+			<string>PSListItemsController</string>
+			<key>label</key>
+			<string>图标样式</string>
+			<key>validValues</key>
+			<array>
+				<integer>0</integer>
+				<integer>1</integer>
+				<integer>2</integer>
+			</array>
+			<key>validTitles</key>
+			<array>
+				<string>底板</string>
+				<string>聚光</string>
+				<string>单个</string>
+			</array>
+			<key>key</key>
+			<string>pickStyle</string>
+			<key>default</key>
+			<integer>0</integer>
+			<key>defaults</key>
+			<string>com.xyrith.xrsylph</string>
+			<key>PostNotification</key>
+			<string>com.xyrith.xrsylph/prefschanged</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSLinkListCell</string>
+			<key>detail</key>
+			<string>PSListItemsController</string>
+			<key>label</key>
+			<string>底板颜色</string>
+			<key>validValues</key>
+			<array>
+				<integer>0</integer>
+				<integer>1</integer>
+			</array>
+			<key>validTitles</key>
+			<array>
+				<string>浅色</string>
+				<string>深色</string>
+			</array>
+			<key>key</key>
+			<string>pickColor</string>
+			<key>default</key>
+			<integer>0</integer>
 			<key>defaults</key>
 			<string>com.xyrith.xrsylph</string>
 			<key>PostNotification</key>
