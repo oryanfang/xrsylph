@@ -234,11 +234,10 @@ static CGSize XRSWithHead(CGSize content) { return CGSizeMake(content.width, con
     return XRSWithHead(XRSCardSize(CGSizeMake(screen.width, [self openHeightForScreen:screen]), [XRSPrefs.shared scaleForBundleID:bundleID]));
 }
 
-// 悬浮键盘画在别处，系统仍按屏幕底部的位置算：App 画面伸到那里的部分，点下去会变成点键盘。
+// 键盘无论画在哪里，系统都按屏幕底部的位置算：App 画面伸到那里的部分，点下去会变成点键盘。
 // 等键盘弹出再缩短，App 会重新排版，聊天里的最新消息被挡住。所以一打开就不超过键盘上沿
 - (CGFloat)openHeightForScreen:(CGSize)screen {
     CGFloat height = round(screen.height * XRSPrefs.shared.heightRatio);
-    if (XRSPrefs.shared.keyboardStyle != XRSKeyboardFloating) return height;
     CGFloat keyboardTop = _keyboardTop > 0 ? _keyboardTop : screen.height - kXRSKeyboardHeight;
     return XRSContentHeightAboveKeyboard(height, _topInset > 0 ? _topInset : kXRSTopInset, keyboardTop, kXRSMinContentHeight);
 }
@@ -1076,7 +1075,7 @@ static BOOL XRSPanEnded(UIPanGestureRecognizer *pan) {
 
 // App 按整屏坐标计算键盘挡住了多少。小窗已经移到键盘上方，画面却比键盘上沿还低，
 // App 就会在底部多留一截空白，所以键盘在时把画面缩短到键盘上沿。
-// 悬浮键盘下打开时就已经是这个高度（见 openHeightForScreen:），通常不用再变
+// 打开时就已经是这个高度（见 openHeightForScreen:），键盘比上次高时才需要再变
 - (void)setContentHeight:(CGFloat)height {
 #if XRS_DEBUG
     if (_debugKeepHeight) height = _openHeight;
