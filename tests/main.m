@@ -220,9 +220,9 @@ int main(void) {
     // 四档：迷你和小已经到最窄，中间一档多一些，大是整屏宽度
     CHECK(XRSLayoutWidth(0.30, 430) == 320 && XRSLayoutWidth(0.36, 430) == 320 && XRSLayoutWidth(0.46, 430) == 353 && XRSLayoutWidth(0.56, 430) == 430 && XRSLayoutWidth(0.62, 430) == 430);
     [p setValuesForTesting:@{}];
-    CHECK(p.fitContent);
-    [p setValuesForTesting:@{kXRSFitContent: @0}];
     CHECK(!p.fitContent);
+    [p setValuesForTesting:@{kXRSFitContent: @1}];
+    CHECK(p.fitContent);
     CHECK(XRSLayoutWidth(0.36, 375) == 320 && XRSLayoutWidth(0.36, 320) == 320);
     // 图标排列：第一个在手指处，其余由近到远
     CHECK(XRSPickHome(5, 215, 430, 46) == 2 && [XRSPickOrder(@[@0, @1, @2, @3, @4], 2) isEqual:(@[@4, @2, @0, @1, @3])]);

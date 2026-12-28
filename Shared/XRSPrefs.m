@@ -41,7 +41,7 @@ static CFStringRef const kDomain = (__bridge CFStringRef)XRS_DOMAIN;
     NSInteger v = [self numberForKey:kXRSPickStyle fallback:@(XRSPickPanel)].integerValue;
     return v >= XRSPickPanel && v <= XRSPickSingle ? v : XRSPickPanel;
 }
-- (BOOL)fitContent { return [self numberForKey:kXRSFitContent fallback:@YES].boolValue; }
+- (BOOL)fitContent { return [self numberForKey:kXRSFitContent fallback:@NO].boolValue; }
 - (BOOL)timeRow { return [self numberForKey:kXRSTimeLayout fallback:@1].integerValue == 1; }
 - (NSInteger)pickTheme {
     NSInteger v = [self numberForKey:kXRSPickTheme fallback:@0].integerValue;

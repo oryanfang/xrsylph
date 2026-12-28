@@ -172,9 +172,10 @@ static UIImage *XRSIcon(NSString *symbol) {
     uname(&u);
     XRSPrefs *p = XRSPrefs.shared;
     NSString *version = [[NSBundle bundleForClass:self.class] objectForInfoDictionaryKey:@"CFBundleShortVersionString"];
-    UIPasteboard.generalPasteboard.string = [NSString stringWithFormat:@"xrsylph %@\niOS %@\n%s\nenabled=%d scale=%.2f height=%.2f custom=%d drag=%d keyboard=%ld/%.2f crashOff=%d\nbanner=%d prelaunch=%d fps=%ld push=%d doubleTap=%d pull=%d hold=%d",
+    UIPasteboard.generalPasteboard.string = [NSString stringWithFormat:@"xrsylph %@\niOS %@\n%s\nenabled=%d scale=%.2f height=%.2f custom=%d drag=%d keyboard=%ld/%.2f crashOff=%d\nbanner=%d prelaunch=%d fps=%ld push=%d doubleTap=%d pull=%d hold=%d\nfit=%d bottom=%d time=%d menu=%d style=%ld theme=%ld row=%d",
         version, UIDevice.currentDevice.systemVersion, u.machine, p.enabled, p.defaultScale, p.heightRatio, p.customSize, p.dragResize, (long)p.keyboardStyle, p.keyboardScale, XRSBootStateIsDisabled(p.bootState),
-        p.bannerBall, p.prelaunch, (long)p.frameRate, p.pushClose, p.doubleTapClose, p.pullFull, p.holdFull];
+        p.bannerBall, p.prelaunch, (long)p.frameRate, p.pushClose, p.doubleTapClose, p.pullFull, p.holdFull,
+        p.fitContent, p.holdBottom, p.holdTime, p.iconMenu, (long)p.pickStyle, (long)p.pickTheme, p.timeRow];
     UIAlertController *a = [UIAlertController alertControllerWithTitle:XRSL(@"已复制") message:UIPasteboard.generalPasteboard.string preferredStyle:UIAlertControllerStyleAlert];
     [a addAction:[UIAlertAction actionWithTitle:XRSL(@"好") style:UIAlertActionStyleDefault handler:nil]];
     [self presentViewController:a animated:YES completion:nil];

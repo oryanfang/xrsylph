@@ -35,7 +35,7 @@
 #define kXRSPickStyle @"pickStyle"          // XRSPickStyle
 #define kXRSPickTheme @"pickTheme"          // 0 跟随系统，1 浅色，2 深色，数值和 UIUserInterfaceStyle 一致
 #define kXRSTimeLayout @"timeLayout"        // 时间那边的排列：0 竖排，1 横排
-#define kXRSFitContent @"fitContent"        // 小窗越大内容越多；关掉后始终按屏幕宽度排版，只缩放
+#define kXRSFitContent @"fitContent"        // 默认始终按屏幕宽度排版，只缩放；打开后小窗越大内容越多
 #define kXRSRecentApps @"recentApps"        // 开过小窗的应用，新的在前
 #define kXRSIconMenu @"iconMenu"            // 长按图标的菜单里加「小窗打开」
 #define kXRSFrameRate @"frameRate"          // 拖动和动画的刷新率，60 或 120；没选过时看屏幕支持多少

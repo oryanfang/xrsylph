@@ -73,7 +73,7 @@ PAGES = {
         {"cell": "PSStaticTextCell", "cellClass": "XRSHomeCell", "height": 200},
         group("大小"),
         presets("defaultScale", [0.30, 0.36, 0.46, 0.56], ["迷你", "小", "中", "大"], 0.36),
-        menu("显示内容", "fitContent", [1, 0], ["随大小变化", "固定比例"], 1),
+        menu("显示内容", "fitContent", [0, 1], ["固定比例", "随大小变化"], 0),
         group(),
         link("允许的应用", "app.badge", detail="XRSAppListController", cell="XRSAppCountCell"),
         link("手势", "hand.draw", "Gestures"),

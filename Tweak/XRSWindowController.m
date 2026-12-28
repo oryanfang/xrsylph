@@ -35,6 +35,7 @@ static const CGFloat kXRSFillet = 12;                   // 键盘比小窗宽出
 static const NSTimeInterval kXRSKeyboardFresh = 1.5;    // 刚弹出不久又收起，多半是切换 App 时系统在来回切换输入归属
 static const NSTimeInterval kXRSKeyboardHold = 0.4;     // 这种收起先等一等，期间再弹出就当作没收起过
 static const CGFloat kXRSWindowLevel = 50;
+static const CGFloat kXRSGrowWide = 0.05;              // 放大到这里才让 App 按整屏排版，只是按住再拖走时不白排一次
 static const CGFloat kXRSTopInset = 59;                 // 取不到 App 的顶部安全区时用
 static const CGFloat kXRSMinContentHeight = 300;       // 键盘再高，小窗里的 App 也至少有这么高
 static const NSTimeInterval kXRSKeyboardSettle = 0.05;  // 收起和弹出的通知会在几毫秒内接连到，合并成一次处理
@@ -813,7 +814,8 @@ static void XRSDumpViews(UIView *v, int depth, NSMutableString *out) {
 }
 
 // 松手才换成整屏的话，展开动画放的是小窗里的排版，淡掉后露出另一种排版，看着会顿一下。
-// 所以一开始拉就先按整屏的宽和高排好，小窗里露出的是上面一截，松手后 App 什么都不用再做。App 重新排版要一点时间，期间用原来的画面盖住，再淡过去
+// 所以开始放大就先按整屏的宽和高排好，小窗里露出的是上面一截，松手后 App 什么都不用再做。
+// App 重新排版要一点时间，期间用原来的画面盖住，再淡过去
 - (void)setWide:(BOOL)wide {
     if (_wide == wide) return;
     UIView *cover = _card ? [_clip snapshotViewAfterScreenUpdates:NO] : nil;
@@ -984,12 +986,12 @@ static BOOL XRSPanEnded(UIPanGestureRecognizer *pan) {
     _card.lifted = YES;
     _feedback = [UISelectionFeedbackGenerator new];
     [_feedback prepare];
-    [self setWide:YES];
     [self startTicker:@"grow"];
 }
 
 - (void)setGrow:(CGFloat)grow {
     if (grow > kXRSGrowFull && _grow <= kXRSGrowFull) [_feedback selectionChanged];     // 可以松手了
+    if (grow > kXRSGrowWide) [self setWide:YES];
     _grow = grow;
     _moved = YES;
 }
