@@ -199,6 +199,39 @@ int main(void) {
     [p setValuesForTesting:@{kXRSCustomSize: @YES, kXRSDefaultScale: @0.43, kXRSHeightRatio: @0.9}];
     CHECK(p.defaultScale == 0.43 && p.heightRatio == 0.9);
 
+    // 主动打开
+    [p setValuesForTesting:@{}];
+    CHECK(p.holdBottom && p.holdTime && p.iconMenu && p.recentApps.count == 0);
+    [p setValuesForTesting:@{kXRSEnabled: @NO}];
+    CHECK(!p.holdBottom && !p.holdTime && !p.iconMenu);
+    [p setValuesForTesting:@{kXRSHoldBottom: @NO, kXRSRecentApps: @"x"}];
+    CHECK(!p.holdBottom && p.holdTime && p.recentApps.count == 0);
+    NSArray *apps = @[@"a", @"b", @"c"];
+    CHECK([XRSAppsRecentFirst(apps, @[]) isEqual:apps]);
+    CHECK([XRSAppsRecentFirst(apps, @[@"x", @"c", @"b"]) isEqual:(@[@"c", @"a", @"b"])]);
+    // 图标排列：第一个在手指处，其余由近到远
+    CHECK(XRSPickHome(5, 215, 430) == 2 && [XRSPickOrder(@[@0, @1, @2, @3, @4], 2) isEqual:(@[@4, @2, @0, @1, @3])]);
+    CHECK(XRSPickHome(2, 215, 430) == 0 && [XRSPickOrder(@[@0, @1], 0) isEqual:(@[@0, @1])]);
+    CHECK(XRSPickHome(4, 75, 430) == 0 && [XRSPickOrder(@[@0, @1, @2, @3], 0) isEqual:(@[@0, @1, @2, @3])]);
+    // 底部和时间两处，任意按下的位置、数量和手指位置，图标都在屏幕里、不重叠、顺序不乱
+    BOOL good = YES;
+    for (int spot = 0; spot < 2; spot++) for (int x = spot ? 10 : 130; x <= (spot ? 147 : 300); x++) for (int n = 1; n <= 8; n++) {
+        NSInteger count = XRSPickCount(n, x, 430), home = XRSPickHome(count, x, 430);
+        if (count < 1 || count > n || home < 0 || home >= count) good = NO;
+        for (CGFloat f = 0; f <= count - 1; f += 0.1) for (NSInteger i = 0; i < count; i++) {
+            XRSPickItem a = XRSPickItemAt(i, f, x + (f - home) * kXRSPickSpacing), b = XRSPickItemAt(i + 1, f, x + (f - home) * kXRSPickSpacing);
+            if (b.x - a.x < 23 * (a.scale + b.scale) + 1) good = NO;
+            if (x >= 54 && (a.x - 23 * a.scale < 0 || a.x + 23 * a.scale > 430)) good = NO;
+        }
+    }
+    CHECK(good);
+    CHECK(XRSPickIndex(0.55, 0) == 0 && XRSPickIndex(0.65, 0) == 1 && XRSPickIndex(0.45, 1) == 1 && XRSPickIndex(1.3, -1) == 1);
+    CGSize screen = {430, 932};
+    CHECK(XRSHoldSpotAt(CGPointMake(215, 925), screen) == XRSHoldBottom);
+    CHECK(XRSHoldSpotAt(CGPointMake(215, 900), screen) == XRSHoldNowhere && XRSHoldSpotAt(CGPointMake(60, 925), screen) == XRSHoldNowhere);
+    CHECK(XRSHoldSpotAt(CGPointMake(75, 32), screen) == XRSHoldTime);
+    CHECK(XRSHoldSpotAt(CGPointMake(215, 32), screen) == XRSHoldNowhere && XRSHoldSpotAt(CGPointMake(360, 32), screen) == XRSHoldNowhere && XRSHoldSpotAt(CGPointMake(75, 70), screen) == XRSHoldNowhere);
+
     printf("%d checks, %d failed\n", gTotal, gFailed);
     return gFailed ? 1 : 0;
 }

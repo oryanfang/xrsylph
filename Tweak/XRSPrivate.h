@@ -105,6 +105,7 @@
 @interface SpringBoard : UIApplication
 - (BOOL)launchApplicationWithIdentifier:(NSString *)identifier suspended:(BOOL)suspended;
 - (SBApplication *)_accessibilityFrontMostApplication;
+- (UIInterfaceOrientation)activeInterfaceOrientation;
 @end
 
 @interface SBWorkspaceKeyboardFocusController : NSObject

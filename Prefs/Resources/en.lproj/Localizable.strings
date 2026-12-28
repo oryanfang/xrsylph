@@ -11,6 +11,11 @@
 "建议只选聊天应用。" = "Messaging apps are recommended.";
 "已选择" = "Selected";
 "其他应用" = "Other Apps";
+"打开" = "Open";
+"按住屏幕底部" = "Hold Bottom of Screen";
+"按住时间" = "Hold the Clock";
+"长按桌面图标" = "Home Screen Icon Menu";
+"按住底部或时间：出现应用图标后松手，打开上次用过的；滑到其他图标再松手，打开那个。" = "Hold the bottom of the screen or the clock until icons appear. Release to open the last used app, or slide to another icon and release.";
 "手势" = "Gestures";
 "关闭" = "Close";
 "全屏" = "Full Screen";

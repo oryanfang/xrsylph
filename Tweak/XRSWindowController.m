@@ -3,6 +3,7 @@
 #import <objc/message.h>
 #import "XRSPrivate.h"
 #import "XRSBootGuard.h"
+#import "XRSHoldOpen.h"
 #import "XRSDebug.h"
 #import "XRSDragCard.h"
 #import "XRSFrameTicker.h"
@@ -33,6 +34,7 @@ static const CGFloat kXRSScreenCorner = 55;             // 展开到整屏时的
 static const CGFloat kXRSFillet = 12;                   // 键盘比小窗宽出来的地方，用内凹的弧线接上
 static const NSTimeInterval kXRSKeyboardFresh = 1.5;    // 刚弹出不久又收起，多半是切换 App 时系统在来回切换输入归属
 static const NSTimeInterval kXRSKeyboardHold = 0.4;     // 这种收起先等一等，期间再弹出就当作没收起过
+static const CGFloat kXRSWindowLevel = 50;
 static const CGFloat kXRSTopInset = 59;                 // 取不到 App 的顶部安全区时用
 static const CGFloat kXRSMinContentHeight = 300;       // 键盘再高，小窗里的 App 也至少有这么高
 static const NSTimeInterval kXRSKeyboardSettle = 0.05;  // 收起和弹出的通知会在几毫秒内接连到，合并成一次处理
@@ -278,6 +280,7 @@ static CGSize XRSWithHead(CGSize content) { return CGSizeMake(content.width, con
     BOOL launched = [(SpringBoard *)UIApplication.sharedApplication launchApplicationWithIdentifier:bundleID suspended:YES];
     _launching = NO;
     XRSDebugLog(@"[window] open %@ launch=%d", bundleID, launched);
+    [XRSHoldOpen noteBundleID:bundleID];
     [self waitForSceneWithTriesLeft:kXRSSceneTries generation:generation];
 }
 
@@ -631,7 +634,7 @@ static void XRSDumpViews(UIView *v, int depth, NSMutableString *out) {
 
 - (void)buildWindowIn:(UIWindowScene *)ws {
     _window = [[XRSWindow alloc] initWithWindowScene:ws];
-    _window.windowLevel = UIWindowLevelNormal + 50;     // 在 App 之上，在横幅、控制中心和锁屏之下；数值待真机核对
+    _window.windowLevel = kXRSWindowLevel;     // 在 App 之上，在横幅、控制中心和锁屏之下；数值待真机核对
     _window.backgroundColor = UIColor.clearColor;
     _window.rootViewController = [XRSRootViewController new];
     _scale = [XRSPrefs.shared scaleForBundleID:_bundleID];
@@ -718,11 +721,11 @@ static void XRSDumpViews(UIView *v, int depth, NSMutableString *out) {
 }
 
 // 系统手势不管上面盖着什么都会收到触摸。横幅、控制中心、通知中心盖住小窗时，那里的触摸不归小窗
-- (UIView *)viewCoveringPoint:(CGPoint)p {
+- (UIView *)viewCoveringPoint:(CGPoint)p except:(UIWindow *)gestureWindow {
     for (UIScene *s in UIApplication.sharedApplication.connectedScenes) {
-        if (![s isKindOfClass:UIWindowScene.class] || ((UIWindowScene *)s).screen != _window.screen) continue;
+        if (![s isKindOfClass:UIWindowScene.class] || ((UIWindowScene *)s).screen != UIScreen.mainScreen) continue;
         for (UIWindow *w in ((UIWindowScene *)s).windows) {
-            if (w == _window || w == _grab.view.window || w.hidden || w.alpha < 0.01 || !w.userInteractionEnabled || w.windowLevel <= _window.windowLevel) continue;
+            if (w == _window || w == gestureWindow || w.hidden || w.alpha < 0.01 || !w.userInteractionEnabled || w.windowLevel <= (_window ? _window.windowLevel : kXRSWindowLevel)) continue;
             UIView *v = [w hitTest:[w convertPoint:p fromCoordinateSpace:w.screen.coordinateSpace] withEvent:nil];
             if (v && v != w && v != w.rootViewController.view) return v;
         }
@@ -732,7 +735,7 @@ static void XRSDumpViews(UIView *v, int depth, NSMutableString *out) {
 
 - (XRSGrabZone)grabZoneAt:(CGPoint)p {
     XRSGrabZone zone = [self cardZoneAt:p];
-    UIView *cover = zone == XRSGrabNone ? nil : [self viewCoveringPoint:p];
+    UIView *cover = zone == XRSGrabNone ? nil : [self viewCoveringPoint:p except:_grab.view.window];
     if (!cover) return zone;
     XRSDebugLog(@"[window] covered by %@ in %@ level=%.0f", cover.class, cover.window.class, cover.window.windowLevel);
     return XRSGrabNone;

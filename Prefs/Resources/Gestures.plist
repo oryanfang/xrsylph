@@ -10,6 +10,56 @@
 			<key>cell</key>
 			<string>PSGroupCell</string>
 			<key>label</key>
+			<string>打开</string>
+			<key>footerText</key>
+			<string>按住底部或时间：出现应用图标后松手，打开上次用过的；滑到其他图标再松手，打开那个。</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>label</key>
+			<string>按住屏幕底部</string>
+			<key>key</key>
+			<string>holdBottom</string>
+			<key>default</key>
+			<true/>
+			<key>defaults</key>
+			<string>com.xyrith.xrsylph</string>
+			<key>PostNotification</key>
+			<string>com.xyrith.xrsylph/prefschanged</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>label</key>
+			<string>按住时间</string>
+			<key>key</key>
+			<string>holdTime</string>
+			<key>default</key>
+			<true/>
+			<key>defaults</key>
+			<string>com.xyrith.xrsylph</string>
+			<key>PostNotification</key>
+			<string>com.xyrith.xrsylph/prefschanged</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>label</key>
+			<string>长按桌面图标</string>
+			<key>key</key>
+			<string>iconMenu</string>
+			<key>default</key>
+			<true/>
+			<key>defaults</key>
+			<string>com.xyrith.xrsylph</string>
+			<key>PostNotification</key>
+			<string>com.xyrith.xrsylph/prefschanged</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>label</key>
 			<string>关闭</string>
 		</dict>
 		<dict>

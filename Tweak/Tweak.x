@@ -2,7 +2,10 @@
 #import <notify.h>
 #import "XRSBootGuard.h"
 #import "XRSBanner.h"
+#import "XRSAppPicker.h"
 #import "XRSDebug.h"
+#import "XRSHoldOpen.h"
+#import "XRSIconMenu.h"
 #import "XRSPrefs.h"
 #import "XRSPrivate.h"
 #import "XRSTryBanner.h"
@@ -122,7 +125,7 @@ static BOOL XRSInterfacesAvailable(void) {
 
 #if XRS_DEBUG
 // 调试入口：往这个文件写命令，多条用分号隔开，按顺序执行，「wait 毫秒」表示等一会儿。
-// open 包名、drag left|right|out 包名、rate 0|1|2、slide、zones、grab drag|pull 点数、grab hold 秒数、close、full、launch 包名、check 包名、state、focus main|window、fit on|off、kb float|attach|native、level 数值
+// open 包名、drag left|right|out 包名、rate 0|1|2、slide、zones、grab drag|pull 点数、grab hold 秒数、close、full、launch 包名、check 包名、state、focus main|window、fit on|off、hold 按住秒数、pick 0|1、kb float|attach|native、level 数值
 #define XRS_COMMAND_FILE @"/var/mobile/Library/Caches/com.xyrith.xrsylph.command"
 static void XRSRunCommands(NSArray<NSString *> *commands) {
     if (!commands.count) return;
@@ -146,6 +149,8 @@ static void XRSRunCommands(NSArray<NSString *> *commands) {
     else if ([name isEqualToString:@"replay"] && parts.count > 2) [c debugReplay:arg bundleID:parts[2] reasons:parts.count > 3 ? parts[3].integerValue : 0];
     else if ([name isEqualToString:@"focus"] && arg) [c debugFocusMainApp:[arg isEqualToString:@"main"]];
     else if ([name isEqualToString:@"kb"] && arg) [c debugKeyboardStyle:arg];
+    else if ([name isEqualToString:@"hold"] && arg) [XRSHoldOpen debugHold:arg.doubleValue];
+    else if ([name isEqualToString:@"pick"] && arg) XRSDebugPickerStyle = arg.intValue;
     else if ([name isEqualToString:@"fit"] && arg) [c debugKeepHeight:[arg isEqualToString:@"off"]];
     else if ([name isEqualToString:@"level"] && arg) [c debugWindowLevel:arg.doubleValue];
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(delay * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ XRSRunCommands(rest); });
@@ -180,6 +185,8 @@ static void XRSStart(void) {
     if (class_getInstanceMethod(scene, @selector(updateSettings:withTransitionContext:completion:)) && class_getInstanceMethod(scene, @selector(performUpdate:withCompletion:))) %init(KeepForeground);
     else XRSDebugLog(@"missing FBScene update methods");
     XRSBannerInit();
+    XRSIconMenuInit();
+    [XRSHoldOpen start];
     // 锁屏时关掉小窗，不在锁屏上露出聊天内容
     static int token;
     notify_register_dispatch("com.apple.springboard.lockcomplete", &token, dispatch_get_main_queue(), ^(int t) { [XRSWindowController.shared close]; });

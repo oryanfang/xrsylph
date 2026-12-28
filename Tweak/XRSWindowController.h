@@ -25,6 +25,8 @@
 // 系统要全屏打开小窗里的 App：只交还画面，前后台状态留给系统改，避免两边同时改
 - (void)handOffToSystem;
 - (BOOL)hostsScene:(id)scene;
+// 横幅、控制中心、通知中心盖在这个位置上时返回盖住的视图。gestureWindow 是系统手势所在的窗口，它总在最上面，不算
+- (UIView *)viewCoveringPoint:(CGPoint)point except:(UIWindow *)gestureWindow;
 // scene 是小窗的画面时，返回保持在前台的设置；其他画面原样返回
 - (id)settingsForScene:(id)scene replacing:(id)settings;
 #if XRS_DEBUG

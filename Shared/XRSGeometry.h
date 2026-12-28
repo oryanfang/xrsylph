@@ -54,3 +54,25 @@ XRSDropSide XRSDropSideForRelease(CGPoint p, CGPoint velocity, CGPoint start, XR
 CGFloat XRSCollapseForDrag(CGPoint p, CGPoint start);
 // 小窗开在松手的一侧，竖直方向对准手指
 CGRect XRSDropWindowFrame(XRSDropSide side, CGFloat centerY, CGSize size, XRSBounds b);
+
+// 按住打开小窗的两个位置
+typedef NS_ENUM(NSInteger, XRSHoldSpot) {
+    XRSHoldNowhere,
+    XRSHoldBottom,      // 屏幕底部中间，主屏幕横条的位置
+    XRSHoldTime,        // 灵动岛左边的时间
+};
+XRSHoldSpot XRSHoldSpotAt(CGPoint p, CGSize screen);
+
+// 按住后出现的一排图标。格子间距固定，手指移动一个间距就换一格
+static const CGFloat kXRSPickSpacing = 58;
+typedef struct { CGFloat x, scale; } XRSPickItem;
+// 手指在 x 时最多排得下几个，不超过 count
+NSInteger XRSPickCount(NSInteger count, CGFloat x, CGFloat width);
+// 手指所在的是左起第几格：尽量两边一样多，靠边时多出来的放到另一边
+NSInteger XRSPickHome(NSInteger count, CGFloat x, CGFloat width);
+// 换成从左到右的顺序：第一个放在 home，其余离手指由近到远，先右后左
+NSArray *XRSPickOrder(NSArray *items, NSInteger home);
+// focus 是放大的中心，fingerX 是它在屏幕上的位置。离中心越近越大，旁边的被推开
+XRSPickItem XRSPickItemAt(NSInteger index, CGFloat focus, CGFloat fingerX);
+// 选中哪一格。过了中线再多走一点才换，停在两格中间时不来回跳
+NSInteger XRSPickIndex(CGFloat focus, NSInteger current);

@@ -35,6 +35,13 @@ static CFStringRef const kDomain = (__bridge CFStringRef)XRS_DOMAIN;
 - (BOOL)dragResize { return self.customSize && [self numberForKey:kXRSDragResize fallback:@NO].boolValue; }
 - (BOOL)bannerBall { return self.enabled && [self numberForKey:kXRSBannerBall fallback:@YES].boolValue; }
 - (BOOL)prelaunch { return [self numberForKey:kXRSPrelaunch fallback:@YES].boolValue; }
+- (BOOL)holdBottom { return self.enabled && [self numberForKey:kXRSHoldBottom fallback:@YES].boolValue; }
+- (BOOL)holdTime { return self.enabled && [self numberForKey:kXRSHoldTime fallback:@YES].boolValue; }
+- (NSArray *)recentApps {
+    id v = self.values[kXRSRecentApps];
+    return [v isKindOfClass:NSArray.class] ? v : @[];
+}
+- (BOOL)iconMenu { return self.enabled && [self numberForKey:kXRSIconMenu fallback:@YES].boolValue; }
 - (NSInteger)frameRate {
     NSInteger v = [self numberForKey:kXRSFrameRate fallback:@0].integerValue;
     return v == 60 || v == 120 ? v : 0;
@@ -54,6 +61,7 @@ static CFStringRef const kDomain = (__bridge CFStringRef)XRS_DOMAIN;
     return [v isKindOfClass:NSArray.class] ? v : @[];
 }
 - (NSInteger)language { return [self numberForKey:kXRSLanguage fallback:@0].integerValue; }
+- (BOOL)chinese { return self.language == 1 || (self.language == 0 && [NSLocale.preferredLanguages.firstObject hasPrefix:@"zh"]); }
 // 固定档位，和 Prefs/make_plists.py 保持一致
 static const CGFloat kXRSPresets[] = {0.30, 0.36, 0.46, 0.56};
 
@@ -114,6 +122,17 @@ void XRSResetAllPrefs(void) {
     NSArray *keys = CFBridgingRelease(CFPreferencesCopyKeyList(kDomain, kCFPreferencesCurrentUser, kCFPreferencesAnyHost));
     for (NSString *key in keys) CFPreferencesSetAppValue((__bridge CFStringRef)key, NULL, kDomain);
     XRSWritePref(kXRSEnabled, nil, YES);
+}
+
+NSArray<NSString *> *XRSAppsRecentFirst(NSArray<NSString *> *apps, NSArray<NSString *> *recent) {
+    for (NSString *b in recent) {
+        if (![apps containsObject:b]) continue;
+        NSMutableArray *out = [apps mutableCopy];
+        [out removeObject:b];
+        [out insertObject:b atIndex:0];
+        return out;
+    }
+    return apps;
 }
 
 static NSArray<NSString *> *XRSVersionParts(NSString *version) {

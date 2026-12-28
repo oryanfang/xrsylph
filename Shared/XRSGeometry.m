@@ -116,3 +116,53 @@ CGRect XRSDropWindowFrame(XRSDropSide side, CGFloat centerY, CGSize size, XRSBou
     CGFloat x = side == XRSDropLeft ? b.edge : b.screen.width - size.width - b.edge;
     return XRSDraggedFrame(CGRectMake(x, round(centerY - size.height / 2), size.width, size.height), b);
 }
+
+XRSHoldSpot XRSHoldSpotAt(CGPoint p, CGSize screen) {
+    CGFloat fromCenter = p.x - screen.width / 2;
+    if (p.y >= screen.height - 24 && fabs(fromCenter) <= 85) return XRSHoldBottom;
+    if (p.y <= 54 && fromCenter <= -68) return XRSHoldTime;     // 灵动岛半宽约 63
+    return XRSHoldNowhere;
+}
+
+static const CGFloat kPickMargin = 54;      // 最边上的图标中心离屏幕边缘至少这么远，算上放大和被推开的部分
+static const CGFloat kPickGrow = 0.42, kPickSpread = 0.34, kPickWidth = 0.75;
+
+static NSInteger XRSPickRoom(CGFloat distance) { return MAX(0, (NSInteger)floor((distance - kPickMargin) / kXRSPickSpacing)); }
+
+NSInteger XRSPickCount(NSInteger count, CGFloat x, CGFloat width) { return MIN(count, 1 + XRSPickRoom(x) + XRSPickRoom(width - x)); }
+
+NSInteger XRSPickHome(NSInteger count, CGFloat x, CGFloat width) {
+    NSInteger others = MAX(0, count - 1), left = MIN(others / 2, XRSPickRoom(x));
+    NSInteger right = MIN(others - left, XRSPickRoom(width - x));
+    return MIN(others - right, XRSPickRoom(x));
+}
+
+NSArray *XRSPickOrder(NSArray *items, NSInteger home) {
+    if (!items.count) return items;
+    NSMutableArray *out = [NSMutableArray arrayWithObject:items[0]];
+    NSInteger left = home, right = (NSInteger)items.count - 1 - home;
+    for (NSUInteger i = 1; i < items.count; i++) {
+        // 右边已经比左边多、左边还有位置时放左边
+        BOOL toRight = right > 0 && (left <= 0 || (home - left) >= ((NSInteger)items.count - 1 - home - right));
+        if (toRight) {
+            [out addObject:items[i]];
+            right--;
+        } else {
+            [out insertObject:items[i] atIndex:0];
+            left--;
+        }
+    }
+    return out;
+}
+
+XRSPickItem XRSPickItemAt(NSInteger index, CGFloat focus, CGFloat fingerX) {
+    CGFloat u = index - focus;
+    // 位置是放大曲线的累积，手指移动时每个图标都平滑地让开
+    CGFloat push = kPickSpread * kPickWidth * sqrt(M_PI / 2) * erf(u / (kPickWidth * M_SQRT2));
+    return (XRSPickItem){fingerX + kXRSPickSpacing * (u + push), 1 + kPickGrow * exp(-u * u / (2 * kPickWidth * kPickWidth))};
+}
+
+NSInteger XRSPickIndex(CGFloat focus, NSInteger current) {
+    if (current >= 0 && fabs(focus - current) < 0.62) return current;
+    return lround(focus);
+}

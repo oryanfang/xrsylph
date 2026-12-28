@@ -66,7 +66,6 @@ static NSString *XRSTryBundleID(void) {
     _bundleID = bundleID;
     UIWindowScene *scene = XRSWindowController.shared.windowScene;
     BOOL dark = scene.traitCollection.userInterfaceStyle == UIUserInterfaceStyleDark;
-    BOOL chinese = XRSPrefs.shared.language == 1 || (XRSPrefs.shared.language == 0 && [NSLocale.preferredLanguages.firstObject hasPrefix:@"zh"]);
     _window = [[XRSTryWindow alloc] initWithWindowScene:scene];
     _window.windowLevel = 1099;
     _window.rootViewController = [UIViewController new];
@@ -94,7 +93,7 @@ static NSString *XRSTryBundleID(void) {
     title.text = [NSString stringWithFormat:@"%@ · %@", name ?: @"xrsylph", time];
     UILabel *text = [[UILabel alloc] initWithFrame:CGRectMake(64, 37, width - 80, 20)];
     text.font = [UIFont systemFontOfSize:15];
-    text.text = chinese ? @"按住这里，拖到屏幕左侧或右侧松手" : @"Hold here, drag to either side, release";
+    text.text = XRSPrefs.shared.chinese ? @"按住这里，拖到屏幕左侧或右侧松手" : @"Hold here, drag to either side, release";
     text.adjustsFontSizeToFitWidth = YES;
     text.minimumScaleFactor = 0.7;
     [_banner addSubview:title];

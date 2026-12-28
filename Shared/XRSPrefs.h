@@ -29,6 +29,10 @@
 #define kXRSDoubleTapClose @"doubleTapClose"
 #define kXRSPullFull @"pullFull"
 #define kXRSHoldFull @"holdFull"
+#define kXRSHoldBottom @"holdBottom"        // 按住屏幕底部选应用打开
+#define kXRSHoldTime @"holdTime"            // 按住时间，同上
+#define kXRSRecentApps @"recentApps"        // 开过小窗的应用，新的在前
+#define kXRSIconMenu @"iconMenu"            // 长按图标的菜单里加「小窗打开」
 #define kXRSFrameRate @"frameRate"          // 拖动和动画的刷新率，60 或 120；没选过时看屏幕支持多少
 #define kXRSApps @"apps"                    // 白名单，包名数组
 #define kXRSLanguage @"prefsLanguage"       // 0 跟随系统，1 中文，2 英文
@@ -52,6 +56,11 @@ typedef NS_ENUM(NSInteger, XRSKeyboardStyle) {
 @property (nonatomic, readonly) CGFloat defaultScale;
 @property (nonatomic, readonly) CGFloat heightRatio;
 @property (nonatomic, readonly) NSInteger language;
+@property (nonatomic, readonly) BOOL chinese;       // 已经算上「跟随系统」
+@property (nonatomic, readonly) BOOL holdBottom;
+@property (nonatomic, readonly) BOOL holdTime;
+@property (nonatomic, readonly) NSArray<NSString *> *recentApps;
+@property (nonatomic, readonly) BOOL iconMenu;
 @property (nonatomic, readonly) XRSKeyboardStyle keyboardStyle;
 @property (nonatomic, readonly) CGFloat keyboardScale;
 @property (nonatomic, readonly) CGPoint keyboardPlace;
@@ -76,6 +85,9 @@ typedef NS_ENUM(NSInteger, XRSKeyboardStyle) {
 // 写入并立即同步。value 为 nil 时删除。notify 为 YES 时通知 SpringBoard 重新读取
 void XRSWritePref(NSString *key, id value, BOOL notify);
 void XRSResetAllPrefs(void);
+
+// 上次用过的一个排最前，其余保持原来的顺序：位置固定，用久了能凭手感滑到
+NSArray<NSString *> *XRSAppsRecentFirst(NSArray<NSString *> *apps, NSArray<NSString *> *recent);
 
 // latest 是否比 installed 新。按数字逐段比较，忽略开头的 v 和「-」「+」之后的后缀
 BOOL XRSVersionNewer(NSString *latest, NSString *installed);
