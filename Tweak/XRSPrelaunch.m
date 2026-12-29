@@ -14,15 +14,6 @@
 - (BOOL)execute:(NSError **)error;
 @end
 
-@interface SBMainSwitcherControllerCoordinator : NSObject
-+ (instancetype)sharedInstance;
-- (NSArray *)recentAppLayouts;
-@end
-@interface NSObject (XRSSwitcher)
-- (NSArray *)allItems;              // SBAppLayout
-- (NSString *)bundleIdentifier;     // SBDisplayItem
-@end
-
 @interface NSObject (XRSPictureInPicture)
 - (id)pipCoordinator;                       // SBMainWorkspace
 - (BOOL)isAnyPictureInPictureWindowVisible; // SBPIPControllerCoordinator
@@ -95,18 +86,6 @@ static BOOL XRSMayBeInUse(NSString *bundleID) {
     if (![media respondsToSelector:@selector(sharedInstance)] || ![media instancesRespondToSelector:@selector(nowPlayingApplication)]) return YES;
     if ([[phone sharedTelephonyManager] activeCallExists] || XRSHasPictureInPicture()) return YES;
     return [[[media sharedInstance] nowPlayingApplication].bundleIdentifier isEqualToString:bundleID];
-}
-
-// 多任务里有没有它的卡片。有说明用户全屏用过，由用户自己划掉。接口缺失时当作有
-static BOOL XRSInSwitcher(NSString *bundleID) {
-    Class cls = NSClassFromString(@"SBMainSwitcherControllerCoordinator");
-    if (![cls respondsToSelector:@selector(sharedInstance)] || ![cls instancesRespondToSelector:@selector(recentAppLayouts)]) return YES;
-    for (id layout in [[cls sharedInstance] recentAppLayouts]) {
-        if (![layout respondsToSelector:@selector(allItems)]) return YES;
-        for (id item in [layout allItems])
-            if ([item respondsToSelector:@selector(bundleIdentifier)] && [[item bundleIdentifier] isEqualToString:bundleID]) return YES;
-    }
-    return NO;
 }
 
 static void XRSEnd(NSString *bundleID, int pid) {
@@ -219,14 +198,22 @@ static void XRSAfter(double seconds, dispatch_block_t block) {
     if (pid <= 0) return;
     NSObject *token = [NSObject new];
     XRSClosing()[bundleID] = token;
+    // 这段时间里又打开过就作废，哪怕到点时已经切走。只在到点时查一次会漏掉
+    for (int t = 1; t < kXRSCloseDelay; t++) XRSAfter(t, ^{
+        if (XRSClosing()[bundleID] != token) return;
+        SBApplicationProcessState *state = XRSState(bundleID);
+        BOOL again = state.isForeground || [XRSWindowController.shared.bundleID isEqualToString:bundleID];
+        XRSDebugLog(@"[prelaunch] waiting %ds again=%d %@", t, again, state);
+        if (again) [XRSClosing() removeObjectForKey:bundleID];
+    });
     XRSAfter(kXRSCloseDelay, ^{
         if (XRSClosing()[bundleID] != token) return;
         [XRSClosing() removeObjectForKey:bundleID];
         SBApplicationProcessState *state = XRSState(bundleID);
         BOOL inWindow = [XRSWindowController.shared.bundleID isEqualToString:bundleID];
-        BOOL card = XRSInSwitcher(bundleID), busy = XRSMayBeInUse(bundleID);
-        XRSDebugLog(@"[prelaunch] closed %@ pid=%d/%d fg=%d window=%d card=%d busy=%d", bundleID, state.pid, pid, state.isForeground, inWindow, card, busy);
-        if (state.pid != pid || state.isForeground || inWindow || card || busy) return;
+        BOOL busy = XRSMayBeInUse(bundleID);
+        XRSDebugLog(@"[prelaunch] closed %@ pid=%d/%d fg=%d window=%d busy=%d", bundleID, state.pid, pid, state.isForeground, inWindow, busy);
+        if (state.pid != pid || state.isForeground || inWindow || busy) return;
         XRSEnd(bundleID, pid);
     });
 }
