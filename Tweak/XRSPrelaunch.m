@@ -23,6 +23,11 @@
 - (NSString *)bundleIdentifier;     // SBDisplayItem
 @end
 
+@interface NSObject (XRSPictureInPicture)
+- (id)pipCoordinator;                       // SBMainWorkspace
+- (BOOL)isAnyPictureInPictureWindowVisible; // SBPIPControllerCoordinator
+@end
+
 @interface SBTelephonyManager : NSObject
 + (instancetype)sharedTelephonyManager;
 - (BOOL)activeCallExists;
@@ -72,12 +77,23 @@ static SBApplicationProcessState *XRSState(NSString *bundleID) {
     return [[[NSClassFromString(@"SBApplicationController") sharedInstance] applicationWithBundleIdentifier:bundleID] processState];
 }
 
-// 正在通话或播放时不能结束。接口缺失时当作正在用，宁可多耗一点电
+// 有画中画窗口时，不去分辨是哪个 App 的
+static BOOL XRSHasPictureInPicture(void) {
+    Class cls = NSClassFromString(@"SBMainWorkspace");
+    if (![cls respondsToSelector:@selector(sharedInstanceIfExists)]) return YES;
+    id workspace = [cls sharedInstanceIfExists];
+    if (![workspace respondsToSelector:@selector(pipCoordinator)]) return YES;
+    id pip = [workspace pipCoordinator];
+    return ![pip respondsToSelector:@selector(isAnyPictureInPictureWindowVisible)] || [pip isAnyPictureInPictureWindowVisible];
+}
+
+// 正在通话、播放或画中画时不能结束。监控一类的画面没有声音，不算「正在播放」，要靠画中画认出来。
+// 接口缺失时当作正在用，宁可多耗一点电
 static BOOL XRSMayBeInUse(NSString *bundleID) {
     Class phone = NSClassFromString(@"SBTelephonyManager"), media = NSClassFromString(@"SBMediaController");
     if (![phone respondsToSelector:@selector(sharedTelephonyManager)] || ![phone instancesRespondToSelector:@selector(activeCallExists)]) return YES;
     if (![media respondsToSelector:@selector(sharedInstance)] || ![media instancesRespondToSelector:@selector(nowPlayingApplication)]) return YES;
-    if ([[phone sharedTelephonyManager] activeCallExists]) return YES;
+    if ([[phone sharedTelephonyManager] activeCallExists] || XRSHasPictureInPicture()) return YES;
     return [[[media sharedInstance] nowPlayingApplication].bundleIdentifier isEqualToString:bundleID];
 }
 

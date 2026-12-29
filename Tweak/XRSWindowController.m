@@ -5,6 +5,7 @@
 #import "XRSBootGuard.h"
 #import "XRSHoldOpen.h"
 #import "XRSPrelaunch.h"
+#import "XRSPush.h"
 #import "XRSDebug.h"
 #import "XRSDragCard.h"
 #import "XRSFrameTicker.h"
@@ -35,7 +36,10 @@ static const CGFloat kXRSScreenCorner = 55;             // 展开到整屏时的
 static const CGFloat kXRSFillet = 12;                   // 键盘比小窗宽出来的地方，用内凹的弧线接上
 static const NSTimeInterval kXRSKeyboardFresh = 1.5;    // 刚弹出不久又收起，多半是切换 App 时系统在来回切换输入归属
 static const NSTimeInterval kXRSKeyboardHold = 0.4;     // 这种收起先等一等，期间再弹出就当作没收起过
-static CGFloat sLift = 932;                             // 比屏幕高就行，只要和键盘不重叠
+static const double kXRSPushWait = 0.6;                // 键盘弹出后等 App 动完再看内容还在不在
+#if XRS_DEBUG
+static CGFloat sDebugLift = NAN, sDebugShift = NAN;
+#endif
 static const CGFloat kXRSWindowLevel = 50;
 static const CGFloat kXRSGrowWide = 0.05;              // 放大到这里才让 App 按整屏排版，只是按住再拖走时不白排一次
 static const CGFloat kXRSTopInset = 59;                 // 取不到 App 的顶部安全区时用
@@ -194,7 +198,8 @@ static CGSize XRSWithHead(CGSize content) { return CGSizeMake(content.width, con
     BOOL _arbiterSeenUp, _arbiterSeenDown;  // 系统的键盘状态两种值都见过，才拿它纠正
     CGFloat _openHeight;        // 没有键盘时 _contentSize 的高度
     CGSize _fullSize, _contentSize;     // _contentSize 是 App 排版的大小，不算顶部，scene 比它高出 _topInset
-    CGFloat _lift;              // 告诉 App 它在屏幕上方多远，见 sceneFrame
+    CGFloat _lift;              // 告诉 App 它在屏幕上方多远（负数是下方），见 sceneFrame 和 liftForPlace:
+    CGFloat _shift;             // 往右错开多远，同上
     BOOL _full;                 // App 按整屏排版，和全屏时完全一样
     CGFloat _topInset;
     CGFloat _scale, _scaleAtStart;
@@ -374,12 +379,24 @@ static CGSize XRSWithHead(CGSize content) { return CGSizeMake(content.width, con
     _topInset = _savedSafeArea.top > 0 ? _savedSafeArea.top : kXRSTopInset;
     _scale = [XRSPrefs.shared scaleForBundleID:_bundleID];
     _contentSize = CGSizeZero;      // 不沿用上一个小窗的
+    [self updateLift];
     [self fitContent];
     _savedPeriphery = scene.settings.peripheryInsets;
     _savedStatusBarDisabled = scene.settings.statusBarDisabled;
     _savedFrame = scene.settings.frame;
     _savedOrientation = scene.settings.interfaceOrientation;
     _savedReasons = scene.settings.deactivationReasons;
+    // 先让 App 在后台拿到新位置，再回到前台。一起给的话，上次没收起的键盘会按旧位置恢复，内容多让出一截。
+    // 要在建 _presenter 之前做，之后 settingsForScene: 会把它改成前台
+    if (!scene.settings.isForeground) {
+        NSUInteger reasons = _savedReasons;
+        [scene updateSettingsWithBlock:^(UIMutableApplicationSceneSettings *settings) {
+            [self fillSettings:settings];
+            settings.foreground = NO;
+            settings.deactivationReasons = reasons;
+        }];
+        XRSDebugLog(@"[window] placed in background frame=%@", NSStringFromCGRect(scene.settings.frame));
+    }
     _presenter = [scene.uiPresentationManager createPresenterWithIdentifier:@"com.xyrith.xrsylph" priority:kXRSPriority];
     [_presenter modifyPresentationContext:^(UIMutableScenePresentationContext *context) {
         context.presentedLayerTypes &= ~((1UL << kXRSKeyboardLayer) | (1UL << kXRSKeyboardProxyLayer));
@@ -523,8 +540,8 @@ static NSString *XRSDescribeResponse(id response) {
 }
 
 // App 按自己在屏幕上的位置算键盘挡住了多少，也按这个位置判断点的是不是键盘。它其实显示在小窗里，键盘挡不到它。
-// 整屏排版时告诉它在屏幕上方，它就不会为键盘让位，小窗和里面的内容都不用动
-- (CGRect)sceneFrame { return (CGRect){CGPointMake(0, -_lift), [self sceneSize]}; }
+// 整屏排版时告诉它在屏幕外面（左右也错开，见 updateLift），它就不会为键盘让位，小窗和里面的内容都不用动
+- (CGRect)sceneFrame { return (CGRect){CGPointMake(_shift, -_lift), [self sceneSize]}; }
 
 // 系统会按 scene 的位置摆放它的画面，容器跟着挪，露出来的还是同一块
 - (void)sizeContent {
@@ -860,7 +877,6 @@ static void XRSDumpViews(UIView *v, int depth, NSMutableString *out) {
 - (BOOL)fitContent {
     _full = _wide || !XRSPrefs.shared.fitContent;
     CGFloat width = _full ? _fullSize.width : XRSLayoutWidth(_scale, _fullSize.width);
-    _lift = XRSPrefs.shared.fitContent ? 0 : sLift;
     _openHeight = _full ? _fullSize.height - _topInset : round([self openHeightForScreen:_fullSize] * width / _fullSize.width);
     CGSize size = CGSizeMake(width, _openHeight);
     if (CGSizeEqualToSize(size, _contentSize)) return NO;
@@ -1133,6 +1149,7 @@ static BOOL XRSPanEnded(UIPanGestureRecognizer *pan) {
     if (!sliding) [self hideKeyboard];
     _keyboardGrown = NO;
     [self setContentHeight:_openHeight];
+    if (!_keyboardPresenter) [self updateLift];     // 刚判断出要换位置的，这时换
     [self returnFromKeyboard];
 }
 
@@ -1236,6 +1253,7 @@ static BOOL XRSPanEnded(UIPanGestureRecognizer *pan) {
         XRSDebugLog(@"[keyboard] show style=%ld top=%.0f", (long)_keyboardStyle, [self keyboardTop]);
         _keyboardGrown = NO;
         [self layoutKeyboard];
+        [self watchPush];
     }
     if (!_keyboardGrown) _keyboardShownAt = NSProcessInfo.processInfo.systemUptime;
     _keyboardGrown = YES;       // 由 avoidKeyboard 播放出现的动画
@@ -1250,6 +1268,71 @@ static BOOL XRSPanEnded(UIPanGestureRecognizer *pan) {
 - (CGFloat)keyboardStripHeight {
     if (_keyboardStyle == XRSKeyboardNative) return 0;
     return _keyboardStyle == XRSKeyboardAttached ? kXRSKeyboardStrip : kXRSKeyboardGrab;
+}
+
+// 下方：正好低一个键盘的高度。QQ 换算的方向是反的，这时它算出来的键盘在画面底边，不推也不拉；再低就会往下推过头。
+// 上方：比屏幕高就行，只要和键盘不重叠
+- (CGFloat)liftForPlace:(XRSPlace)place { return XRSPlaceIsAbove(place) ? _fullSize.height : [self keyboardTop] - _fullSize.height; }
+
+// 小窗画面里有内容的行数，读不到时返回 -1。只在内存里数，不保存画面
+- (int)busyRows:(int *)rows {
+    CGSize size = _clip.bounds.size;
+    int w = size.width, h = size.height;
+    if (w < 1 || h < 1) return -1;
+    NSMutableData *data = [NSMutableData dataWithLength:(NSUInteger)w * h * 4];
+    CGColorSpaceRef space = CGColorSpaceCreateDeviceRGB();
+    CGContextRef c = CGBitmapContextCreate(data.mutableBytes, w, h, 8, w * 4, space, (CGBitmapInfo)kCGImageAlphaPremultipliedLast);
+    CGColorSpaceRelease(space);
+    if (!c) return -1;
+    CGContextTranslateCTM(c, 0, h);
+    CGContextScaleCTM(c, 1, -1);
+    UIGraphicsPushContext(c);
+    BOOL ok = [_clip drawViewHierarchyInRect:CGRectMake(0, 0, size.width, size.height) afterScreenUpdates:NO];
+    UIGraphicsPopContext();
+    CGContextRelease(c);
+    *rows = h;
+    return ok ? XRSBusyRows(data.bytes, w, h, w * 4) : -1;
+}
+
+// 键盘刚出现时 App 还没怎么动，过一会儿再看一次：内容没了，就是被它自己顶出了画面，换个位置并记住。
+// 键盘在的时候换，App 不会重新排版，所以等键盘收起再换，下次弹出时再确认一遍。
+// 确认过的 App 不再检查
+- (void)watchPush {
+    if (!_full || _wide || _waiting || XRSPlaceIsSettled([XRSPrefs.shared placeForBundleID:_bundleID])) return;
+    int rows = 0, before = [self busyRows:&rows];
+    [self checkPushFrom:before rows:rows];
+}
+
+- (void)checkPushFrom:(int)before rows:(int)rows {
+    NSUInteger generation = _generation;
+    id keyboard = _keyboardPresenter;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(kXRSPushWait * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        // 键盘已经收起、关窗或正在改大小时，两次画面没法比
+        if (generation != self->_generation || self->_keyboardPresenter != keyboard || self->_wide) return;
+        int now = 0, after = [self busyRows:&now];
+        if (now != rows) return;
+        XRSPlace place = [XRSPrefs.shared placeForBundleID:self->_bundleID];
+        XRSPushResult result = XRSJudgePush(before, after, rows);
+        XRSPlace next = XRSNextPlace(place, result);
+        XRSDebugLog(@"[push] %@ rows %d -> %d of %d result=%ld place=%ld -> %ld", self->_bundleID, before, after, rows, (long)result, (long)place, (long)next);
+        if (next != place) [XRSPrefs.shared savePlace:next forBundleID:self->_bundleID];
+    });
+}
+
+// 放下方时上下和键盘有重叠，点到那里会变成点键盘，所以再往右错开一个屏幕宽
+- (void)updateLift {
+    CGFloat lift = XRSPrefs.shared.fitContent ? 0 : [self liftForPlace:[XRSPrefs.shared placeForBundleID:_bundleID]];
+#if XRS_DEBUG
+    if (!isnan(sDebugLift)) lift = sDebugLift;
+#endif
+    CGFloat shift = lift < 0 ? _fullSize.width : 0;
+#if XRS_DEBUG
+    if (!isnan(sDebugShift)) shift = sDebugShift;
+#endif
+    if (lift == _lift && shift == _shift) return;
+    _lift = lift;
+    _shift = shift;
+    if (_card) [self applySettings];
 }
 
 - (CGSize)keyboardSize {
@@ -1518,10 +1601,18 @@ static BOOL XRSPanEnded(UIPanGestureRecognizer *pan) {
     });
 }
 
-- (void)debugLift:(CGFloat)lift {
-    sLift = _lift = lift;
-    if (_card) [self applySettings];
-    XRSDebugLog(@"[window] lift=%.0f", lift);
+- (void)debugPush {
+    int rows = 0;
+    double start = CACurrentMediaTime();
+    int busy = [self busyRows:&rows];
+    XRSDebugLog(@"[push] now %@ rows %d of %d place=%ld took %.1fms", _bundleID, busy, rows, (long)[XRSPrefs.shared placeForBundleID:_bundleID], (CACurrentMediaTime() - start) * 1000);
+}
+
+- (void)debugLift:(CGFloat)lift shift:(CGFloat)shift {
+    if (!isnan(lift)) sDebugLift = lift;
+    if (!isnan(shift)) sDebugShift = shift;
+    [self updateLift];
+    XRSDebugLog(@"[window] lift=%.0f shift=%.0f", _lift, _shift);
 }
 
 - (void)debugKeepHeight:(BOOL)keep {

@@ -10,6 +10,6 @@
 // 横幅消失：结束由插件启动、又没被用上的 App
 + (void)finishBundleID:(NSString *)bundleID;
 // 用户划走了小窗：过一会儿结束这个 App。小窗里的 App 不进多任务，用户没办法自己划掉。
-// 多任务里有卡片的、正在通话或播放的、又打开了的不结束
+// 多任务里有卡片的、正在通话、播放或画中画的、又打开了的不结束
 + (void)windowClosedForBundleID:(NSString *)bundleID;
 @end

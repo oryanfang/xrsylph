@@ -1,17 +1,15 @@
 #import "XRSRootListController.h"
 #import "XRSBootGuard.h"
 #import "XRSCells.h"
+#import "XRSFeedbackController.h"
 #import "XRSLocalize.h"
 #import "XRSPrefs.h"
 #import <Preferences/PSSpecifier.h>
-#import <sys/utsname.h>
 
 @interface PSListController (XRSPrivate)
 - (void)setPreferenceValue:(id)value specifier:(PSSpecifier *)specifier;
 @end
 
-// 公开仓库：反馈（Issues）和检查更新（Releases）
-static NSString *const kXRSRepo = @"oryanfang/xrsylph";
 // 经软件源里的跳转页打开，换邀请链接时只改那一页，不用发新版
 static NSString *const kXRSDiscordURL = @"https://oryanfang.github.io/repo/discord/";
 
@@ -153,9 +151,7 @@ static UIImage *XRSIcon(NSString *symbol) {
     [UIApplication.sharedApplication openURL:[NSURL URLWithString:kXRSDiscordURL] options:@{} completionHandler:nil];
 }
 
-- (void)xrsOpenIssues {
-    [UIApplication.sharedApplication openURL:[NSURL URLWithString:[NSString stringWithFormat:@"https://github.com/%@/issues/new", kXRSRepo]] options:@{} completionHandler:nil];
-}
+- (void)xrsFeedback { [self.navigationController pushViewController:[XRSFeedbackController new] animated:YES]; }
 
 - (void)setPreferenceValue:(id)value specifier:(PSSpecifier *)specifier {
     [super setPreferenceValue:value specifier:specifier];
@@ -165,20 +161,6 @@ static UIImage *XRSIcon(NSString *symbol) {
     // 语言影响每一页的文字，自定义大小影响首页的示意图和档位，多个手势影响「手势」页，已经打开的页都要重排
     for (UIViewController *vc in self.navigationController.viewControllers)
         if ([vc isKindOfClass:XRSSubListController.class]) [(XRSSubListController *)vc reloadSpecifiers];
-}
-
-- (void)xrsCopyInfo {
-    struct utsname u;
-    uname(&u);
-    XRSPrefs *p = XRSPrefs.shared;
-    NSString *version = [[NSBundle bundleForClass:self.class] objectForInfoDictionaryKey:@"CFBundleShortVersionString"];
-    UIPasteboard.generalPasteboard.string = [NSString stringWithFormat:@"xrsylph %@\niOS %@\n%s\nenabled=%d scale=%.2f height=%.2f custom=%d drag=%d keyboard=%ld/%.2f crashOff=%d\nbanner=%d prelaunch=%d fps=%ld push=%d doubleTap=%d pull=%d hold=%d\nfit=%d bottom=%d time=%d menu=%d style=%ld theme=%ld row=%d",
-        version, UIDevice.currentDevice.systemVersion, u.machine, p.enabled, p.defaultScale, p.heightRatio, p.customSize, p.dragResize, (long)p.keyboardStyle, p.keyboardScale, XRSBootStateIsDisabled(p.bootState),
-        p.bannerBall, p.prelaunch, (long)p.frameRate, p.pushClose, p.doubleTapClose, p.pullFull, p.holdFull,
-        p.fitContent, p.holdBottom, p.holdTime, p.iconMenu, (long)p.pickStyle, (long)p.pickTheme, p.timeRow];
-    UIAlertController *a = [UIAlertController alertControllerWithTitle:XRSL(@"已复制") message:UIPasteboard.generalPasteboard.string preferredStyle:UIAlertControllerStyleAlert];
-    [a addAction:[UIAlertAction actionWithTitle:XRSL(@"好") style:UIAlertActionStyleDefault handler:nil]];
-    [self presentViewController:a animated:YES completion:nil];
 }
 
 - (void)xrsResetAll {

@@ -96,7 +96,7 @@
 			<key>label</key>
 			<string>反馈问题</string>
 			<key>action</key>
-			<string>xrsOpenIssues</string>
+			<string>xrsFeedback</string>
 		</dict>
 		<dict>
 			<key>cell</key>
@@ -105,14 +105,6 @@
 			<string>Discord</string>
 			<key>action</key>
 			<string>xrsOpenDiscord</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSButtonCell</string>
-			<key>label</key>
-			<string>复制问题信息</string>
-			<key>action</key>
-			<string>xrsCopyInfo</string>
 		</dict>
 		<dict>
 			<key>cell</key>

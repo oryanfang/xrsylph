@@ -43,12 +43,14 @@ There are three keyboard styles (floating, attached, native) and four window siz
 - Whether the window lands in the conversation or on the app's home page is up to the app.
 - Launch Apps Early starts the app when a message arrives and uses more battery. You can turn it off under Advanced.
 - With Fits Size, some apps may not lay out correctly. Switch back to Fixed Scale if that happens.
-- About 10 seconds after you close the window, the app is quit and has to start again next time. Apps with a card in the app switcher, on a call or playing media are left alone.
+- About 10 seconds after you close the window, the app is quit and has to start again next time. Apps with a card in the app switcher, on a call, playing media or in Picture in Picture are left alone.
 - The window closes when the phone locks.
 
 ## Privacy
 
 Nothing is collected or uploaded. The only network request is the About page checking GitHub for a new version when you open it.
+
+Report an Issue puts together a report with the version, device model, settings, installed tweaks and recent crash logs. It has no chat content and does not list your allowed apps. You see the full text first, then save it as an image, copy it or share it yourself. Nothing is sent automatically.
 
 ## Install
 

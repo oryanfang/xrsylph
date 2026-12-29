@@ -1,4 +1,5 @@
 #import "XRSPrefs.h"
+#import "XRSPush.h"
 #import "XRSGeometry.h"
 
 static CFStringRef const kDomain = (__bridge CFStringRef)XRS_DOMAIN;
@@ -22,6 +23,25 @@ static CFStringRef const kDomain = (__bridge CFStringRef)XRS_DOMAIN;
     self.values = d ?: @{};
 }
 
+- (NSDictionary *)places {
+    NSDictionary *d = self.values[kXRSPlaces];
+    return [d isKindOfClass:NSDictionary.class] ? d : @{};
+}
+- (NSInteger)placeForBundleID:(NSString *)bundleID {
+    NSNumber *n = bundleID ? self.places[bundleID] : nil;
+    if ([n isKindOfClass:NSNumber.class] && n.integerValue >= XRSPlaceNew && n.integerValue <= XRSPlaceAbove) return n.integerValue;
+#if !XRS_DEBUG
+    // 已经知道的不用再试。调试版不写，用来检查能不能自己认出来
+    if ([@[@"com.tencent.mqq", @"com.tencent.xin"] containsObject:bundleID]) return XRSPlaceBelow;
+#endif
+    return XRSPlaceNew;
+}
+- (void)savePlace:(NSInteger)place forBundleID:(NSString *)bundleID {
+    NSMutableDictionary *d = [self.places mutableCopy];
+    d[bundleID] = @(place);
+    XRSWritePref(kXRSPlaces, d, NO);
+    [self reload];
+}
 - (void)setValuesForTesting:(NSDictionary *)values { self.values = values; }
 
 // 类型不对的值当作没设过

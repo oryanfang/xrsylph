@@ -1,11 +1,15 @@
 #import "XRSBootGuard.h"
 #import "XRSGeometry.h"
 #import "XRSPrefs.h"
+#import "XRSPush.h"
 
 static int gFailed, gTotal;
 #define CHECK(cond) do { gTotal++; if (!(cond)) { gFailed++; printf("FAIL %s:%d  %s\n", __FILE__, __LINE__, #cond); } } while (0)
 
+int XRSTestReport(int *count);
+
 int main(void) {
+    gFailed += XRSTestReport(&gTotal);
     XRSBounds b = {{430, 932}, 67, 8};
     CHECK(XRSClampScale(0.1, 0.36, 0.62) == 0.36);
     CHECK(XRSClampScale(0.9, 0.36, 0.62) == 0.62);
@@ -273,6 +277,20 @@ int main(void) {
     CHECK(SPOT(215, 890) == XRSHoldNowhere && SPOT(60, 925) == XRSHoldNowhere && SPOT(370, 925) == XRSHoldNowhere);
     CHECK(SPOT(75, 32) == XRSHoldTime);
     CHECK(SPOT(215, 32) == XRSHoldNowhere && SPOT(360, 32) == XRSHoldNowhere && SPOT(75, 70) == XRSHoldNowhere);
+
+    // 内容被顶走
+    uint8_t px[4 * 3 * 4] = {0};        // 3 点宽、4 行，只有第 2 行有明暗
+    px[1 * 12 + 1] = 200;
+    px[2 * 12 + 1] = 20;                // 差得不够多
+    CHECK(XRSBusyRows(px, 3, 4, 12) == 1);
+    CHECK(XRSJudgePush(200, 195, 400) == XRSPushKept && XRSJudgePush(200, 20, 400) == XRSPushLost && XRSJudgePush(200, 100, 400) == XRSPushUnsure);
+    CHECK(XRSJudgePush(30, 0, 400) == XRSPushUnsure && XRSJudgePush(-1, 5, 400) == XRSPushUnsure && XRSJudgePush(200, -1, 400) == XRSPushUnsure && XRSJudgePush(0, 0, 0) == XRSPushUnsure);
+    CHECK(XRSNextPlace(XRSPlaceNew, XRSPushKept) == XRSPlaceBelow && XRSNextPlace(XRSPlaceNew, XRSPushLost) == XRSPlaceTryAbove && XRSNextPlace(XRSPlaceNew, XRSPushUnsure) == XRSPlaceNew);
+    CHECK(XRSNextPlace(XRSPlaceTryAbove, XRSPushKept) == XRSPlaceAbove && XRSNextPlace(XRSPlaceTryAbove, XRSPushLost) == XRSPlaceBelow);
+    CHECK(XRSNextPlace(XRSPlaceBelow, XRSPushLost) == XRSPlaceBelow && XRSNextPlace(XRSPlaceAbove, XRSPushLost) == XRSPlaceAbove);
+    [XRSPrefs.shared setValuesForTesting:@{kXRSPlaces: @{@"a": @3, @"b": @"x", @"c": @9}}];
+    CHECK([XRSPrefs.shared placeForBundleID:@"a"] == XRSPlaceAbove && [XRSPrefs.shared placeForBundleID:@"b"] == XRSPlaceNew && [XRSPrefs.shared placeForBundleID:@"c"] == XRSPlaceNew);
+    CHECK([XRSPrefs.shared placeForBundleID:@"com.tencent.mqq"] == XRSPlaceBelow && [XRSPrefs.shared placeForBundleID:nil] == XRSPlaceNew);
 
     printf("%d checks, %d failed\n", gTotal, gFailed);
     return gFailed ? 1 : 0;

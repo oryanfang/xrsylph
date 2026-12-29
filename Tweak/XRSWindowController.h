@@ -42,7 +42,8 @@
 - (void)debugZones;
 - (void)debugGrab:(NSString *)kind amount:(CGFloat)amount;
 - (void)debugKeepHeight:(BOOL)keep;
-- (void)debugLift:(CGFloat)lift;
+- (void)debugLift:(CGFloat)lift shift:(CGFloat)shift;     // NAN 表示不改
+- (void)debugPush;
 - (void)debugKeyboardStyle:(NSString *)name;
 #endif
 @end

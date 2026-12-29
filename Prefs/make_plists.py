@@ -126,19 +126,27 @@ PAGES = {
         group(),
         choice("语言", "prefsLanguage", [0, 1, 2], ["跟随系统", "中文", "English"], 0),
         group(),
-        button("反馈问题", "xrsOpenIssues"),
+        button("反馈问题", "xrsFeedback"),
         button("Discord", "xrsOpenDiscord"),
-        button("复制问题信息", "xrsCopyInfo"),
         group(),
         button("重置所有设置", "xrsResetAll"),
     ]),
 }
 
 # 代码里用到的文字
-CODE_STRINGS = ["重新启用", "SpringBoard 连续三次异常退出，插件已自动停用。", "推荐", "已复制", "好", "取消", "重置", "允许的应用也会清空。",
+CODE_STRINGS = ["报告里有版本、设置、已安装的插件和最近的崩溃记录，不含聊天内容和允许的应用。全文在下面。", "当时在做什么，出了什么问题", "正在整理…",
+                "存为图片", "复制", "分享文件", "没有 GitHub 也可以反馈：把图片直接发给作者。", "在 GitHub 上反馈", "图片没有存进相册", "可以直接分享图片。", "分享图片",
+                "已存到相册", "把这张图发给作者。", "文件没有写成", "可以改用「复制」。", "可以粘贴后发给作者。", "没有", "读不到", "崩溃记录：%@", "其他崩溃：%@", "已装插件：%@",
+                "重新启用", "SpringBoard 连续三次异常退出，插件已自动停用。", "推荐", "已复制", "好", "取消", "重置", "允许的应用也会清空。",
                 "有新版 %@", "建议只选聊天应用。", "已选择", "其他应用", "启用", "体验", "按住通知横幅，拖到屏幕两侧松手", "先选择允许的应用"]
 
 EN = {
+    "报告里有版本、设置、已安装的插件和最近的崩溃记录，不含聊天内容和允许的应用。全文在下面。": "The report has the version, settings, installed tweaks and recent crash logs. It has no chat content and does not list your allowed apps. The full text is below.",
+    "当时在做什么，出了什么问题": "What were you doing, and what went wrong?", "正在整理…": "Preparing…",
+    "存为图片": "Save Image", "复制": "Copy", "分享文件": "Share File", "没有 GitHub 也可以反馈：把图片直接发给作者。": "No GitHub account needed: just send the image to the developer.",
+    "在 GitHub 上反馈": "Report on GitHub", "图片没有存进相册": "Image Not Saved", "可以直接分享图片。": "You can share the image instead.", "分享图片": "Share Image",
+    "已存到相册": "Saved to Photos", "把这张图发给作者。": "Send this image to the developer.", "文件没有写成": "File Not Saved", "可以改用「复制」。": "Use Copy instead.",
+    "可以粘贴后发给作者。": "Paste it into a message to the developer.", "没有": "None", "读不到": "Unavailable", "崩溃记录：%@": "Crashes: %@", "其他崩溃：%@": "Other crashes: %@", "已装插件：%@": "Installed tweaks: %@",
     "启用": "Enabled", "体验": "Try It", "按住通知横幅，拖到屏幕两侧松手": "Hold a banner, drag it to either side", "先选择允许的应用": "Choose allowed apps first",
     "大小": "Size", "迷你": "Mini", "小": "Small", "中": "Medium", "大": "Large",
     "允许的应用": "Allowed Apps", "建议只选聊天应用。": "Messaging apps are recommended.", "已选择": "Selected", "其他应用": "Other Apps",
@@ -163,7 +171,7 @@ EN = {
     "关于": "About", "仅支持竖屏，只在 iOS 17.3.1 上测试过。打开本页会检查更新。": "Portrait only. Tested only on iOS 17.3.1. Opening this page checks for updates.",
     "版本": "Version", "有新版 %@": "%@ Available", "作者": "Author", "适用系统": "Supported System", "越狱环境": "Jailbreak",
     "语言": "Language", "跟随系统": "System Default", "中文": "中文",
-    "反馈问题": "Report an Issue", "复制问题信息": "Copy Debug Info",
+    "反馈问题": "Report an Issue",
     "重置所有设置": "Reset All Settings", "允许的应用也会清空。": "Your allowed apps will be cleared too.",
     "推荐": "Recommended", "已复制": "Copied", "好": "OK", "取消": "Cancel", "重置": "Reset",
     "重新启用": "Turn Back On", "SpringBoard 连续三次异常退出，插件已自动停用。": "SpringBoard quit unexpectedly three times in a row, so the tweak turned itself off.",

@@ -38,6 +38,7 @@
 #define kXRSFitContent @"fitContent"        // 默认始终按屏幕宽度排版，只缩放；打开后小窗越大内容越多
 #define kXRSRecentApps @"recentApps"        // 开过小窗的应用，新的在前
 #define kXRSIconMenu @"iconMenu"            // 长按图标的菜单里加「小窗打开」
+#define kXRSPlaces @"places"                // { 包名: XRSPlace }，打字时试出来的位置
 #define kXRSFrameRate @"frameRate"          // 拖动和动画的刷新率，60 或 120；没选过时看屏幕支持多少
 #define kXRSApps @"apps"                    // 白名单，包名数组
 #define kXRSLanguage @"prefsLanguage"       // 0 跟随系统，1 中文，2 英文
@@ -96,6 +97,8 @@ typedef NS_ENUM(NSInteger, XRSPickStyle) {
 - (CGFloat)scaleForBundleID:(NSString *)bundleID;
 // 返回记下新大小之后的 scales；没开拖角缩放时返回 nil
 - (NSDictionary *)scalesBySettingScale:(CGFloat)scale forBundleID:(NSString *)bundleID;
+- (NSInteger)placeForBundleID:(NSString *)bundleID;        // XRSPlace
+- (void)savePlace:(NSInteger)place forBundleID:(NSString *)bundleID;
 - (void)setValuesForTesting:(NSDictionary *)values;
 @end
 

@@ -130,7 +130,7 @@ static BOOL XRSInterfacesAvailable(void) {
 
 #if XRS_DEBUG
 // 调试入口：往这个文件写命令，多条用分号隔开，按顺序执行，「wait 毫秒」表示等一会儿。
-// open 包名、drag left|right|out 包名、rate 0|1|2、slide、zones、grab drag|pull 点数、grab hold 秒数、close、full、launch 包名、check 包名、state、focus main|window、fit on|off、lift 点数、hold 按住秒数、look icon|gap|pad|mark|magnet|tall|away|speed 数值、kb float|attach|native、level 数值
+// open 包名、drag left|right|out 包名、rate 0|1|2、slide、zones、grab drag|pull 点数、grab hold 秒数、close、full、launch 包名、check 包名、state、focus main|window、fit on|off、lift 点数、shift 点数、push、push forget、hold 按住秒数、look icon|gap|pad|mark|magnet|tall|away|speed 数值、kb float|attach|native、level 数值
 #define XRS_COMMAND_FILE @"/var/mobile/Library/Caches/com.xyrith.xrsylph.command"
 static void XRSRunCommands(NSArray<NSString *> *commands) {
     if (!commands.count) return;
@@ -167,7 +167,14 @@ static void XRSRunCommands(NSArray<NSString *> *commands) {
         else if (v > 0 && [arg isEqualToString:@"speed"]) XRSPickLook.speed = v;
         XRSDebugLog(@"[hold] look icon=%.0f gap=%.0f pad=%.0f mark=%.0f magnet=%.2f tall=%.0f away=%.0f speed=%.0f", XRSPickLook.icon, XRSPickLook.gap, XRSPickLook.pad, XRSPickLook.mark, XRSPickLook.magnet, XRSPickLook.tall, XRSPickLook.away, XRSPickLook.speed);
     } else if ([name isEqualToString:@"fit"] && arg) [c debugKeepHeight:[arg isEqualToString:@"off"]];
-    else if ([name isEqualToString:@"lift"] && arg) [c debugLift:arg.doubleValue];
+    else if ([name isEqualToString:@"push"]) {
+        if ([arg isEqualToString:@"forget"]) {
+            XRSWritePref(kXRSPlaces, nil, NO);
+            [XRSPrefs.shared reload];
+        }
+        [c debugPush];
+    } else if ([name isEqualToString:@"lift"] && arg) [c debugLift:arg.doubleValue shift:NAN];
+    else if ([name isEqualToString:@"shift"] && arg) [c debugLift:NAN shift:arg.doubleValue];
     else if ([name isEqualToString:@"level"] && arg) [c debugWindowLevel:arg.doubleValue];
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(delay * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ XRSRunCommands(rest); });
 }
